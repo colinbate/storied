@@ -6,7 +6,8 @@
 		{ label: 'Overview', href: '/library' as const },
 		{ label: 'Books', href: '/books' as const },
 		{ label: 'Series', href: '/series' as const },
-		{ label: 'Authors', href: '/authors' as const }
+		{ label: 'Authors', href: '/authors' as const },
+		{ label: 'Book lists', href: '/lists' as const }
 	];
 
 	function isActive(href: (typeof links)[number]['href']) {

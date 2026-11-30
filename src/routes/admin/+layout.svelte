@@ -65,6 +65,12 @@
 			show: data.permissions.has('book:edit')
 		},
 		{
+			href: '/admin/lists',
+			label: 'Book lists',
+			icon: BookOpenIcon,
+			show: data.permissions.has('lists:edit')
+		},
+		{
 			href: '/admin/series',
 			label: 'Series',
 			icon: LibraryIcon,

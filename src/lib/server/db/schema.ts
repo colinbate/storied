@@ -761,8 +761,55 @@ export const books = sqliteTable(
 );
 
 // ──────────────────────────────────────────────
-// theme_books  (curated many-to-many theme matches)
+// book_lists  (curated lists and private contribution records)
 // ──────────────────────────────────────────────
+export const bookLists = sqliteTable('book_lists', {
+	id: text('id').primaryKey(),
+	slug: text('slug').notNull().unique(),
+	name: text('name').notNull(),
+	description: text('description'),
+	status: text('status').notNull().default('draft').$type<'draft' | 'members' | 'public'>(),
+	numbered: integer('numbered', { mode: 'boolean' }).notNull().default(false),
+	showContributors: integer('show_contributors', { mode: 'boolean' }).notNull().default(false),
+	createdAt: text('created_at').notNull().default(timestampDefault),
+	updatedAt: text('updated_at').notNull().default(timestampDefault)
+});
+
+export const bookListEntries = sqliteTable(
+	'book_list_entries',
+	{
+		id: text('id').primaryKey(),
+		listId: text('list_id')
+			.notNull()
+			.references(() => bookLists.id, { onDelete: 'cascade' }),
+		bookId: text('book_id')
+			.notNull()
+			.references(() => books.id, { onDelete: 'cascade' }),
+		position: integer('position').notNull().default(0),
+		note: text('note')
+	},
+	(table) => [
+		uniqueIndex('book_list_entries_list_book').on(table.listId, table.bookId),
+		index('idx_book_list_entries_order').on(table.listId, table.position, table.id)
+	]
+);
+
+export const bookListContributions = sqliteTable(
+	'book_list_contributions',
+	{
+		entryId: text('entry_id')
+			.notNull()
+			.references(() => bookListEntries.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		privateNote: text('private_note'),
+		consentedAt: text('consented_at')
+	},
+	(table) => [primaryKey({ columns: [table.entryId, table.userId] })]
+);
+
+// Curated many-to-many theme matches.
 export const themeBooks = sqliteTable(
 	'theme_books',
 	{

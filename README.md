@@ -23,6 +23,7 @@ This is not a hosted SaaS or a one-click install—at least not yet. Storied is 
 - **Focused group conversations.** Organize members into reusable groups and limit selected threads and their notifications to the people involved.
 - **Reading sessions.** Schedule upcoming reads or meetings, organize them around themes, collect RSVPs, and keep the main discussion connected to the session. It is worth noting that Storied was built around a theme-based club, not one that assigns specific books.
 - **A library with context.** Browse books, authors, series, and genres alongside the club history and conversations connected to them.
+- **Club book lists.** Curate favourites, annual selections, or top tens with a saved display order, optional numbering, and member contributions. Share lists with members or expose them through the public API.
 - **A quieter community space.** Member profiles, private messages, notifications, and moderation tools support a focused, small-group experience.
 - **Reader-friendly choices.** Responsive layouts, dark mode, timezone-aware dates, and an optional OpenDyslexic typeface help members read comfortably.
 - **Your infrastructure and data.** Run the application at the edge in a Cloudflare account you control.
@@ -38,9 +39,50 @@ A club can run Storied without a public site, but that is not yet a first-class 
 - `PUBLIC_ORIGIN` in `shared/brand.ts` supplies the public membership-form redirect and public RSVP URLs.
 - `POST /auth/join` is designed to receive the separate public site's membership form.
 - `GET /api/v1/sessions` and `GET /api/v1/sessions/:id/subjects` are unauthenticated, allow cross-origin reads, and return only sessions explicitly marked public.
+- `GET /api/v1/lists` and `GET /api/v1/lists/:slug` expose only lists explicitly marked public. Draft and member-only lists remain private.
 - Sessions should not be marked public until the operator is comfortable exposing their selected session and subject fields through those endpoints.
 
 There is currently no single switch that removes these public integration surfaces. Adding an explicit private-only mode—or deciding whether the public and private experiences should live together—is a future architectural consideration rather than part of the present setup.
+
+## Book lists and public API
+
+Administrators manage lists at `/admin/lists`. Members browse shared lists through **Library > Book lists**. New lists start as drafts. Choose **Club members** to share within Storied, or **Public** to make the list available to unauthenticated API consumers. Names can change without changing a list's URL slug.
+
+Add books from the existing library and drag their handles to arrange them. Click a handle for move controls, or focus it and use Alt with the up or down arrow keys. Order changes save automatically. Numbering controls presentation; both numbered and bulleted lists retain their saved order. Each book can appear once per list and can have multiple contributors. The pencil button opens a dialog for the book note and member contributions, saved together. Book notes and list descriptions are reader-facing plain text. Contribution notes remain visible only to administrators.
+
+Attribution starts disabled. To include a member's name, record their consent on that specific contribution and enable **Show consenting contributors** for the list. Readers receive only consenting active members' display names. Member IDs, contact information, private notes, and consent records remain private. Clear the consent checkbox to withdraw attribution, or remove the contribution entirely.
+
+`GET /api/v1/lists` returns an array of public list summaries with `id`, `slug`, `name`, `description`, `numbered`, `showContributors`, and `updatedAt`. `GET /api/v1/lists/:slug` returns the same fields plus an `entries` array in display order. Unknown and non-public slugs return HTTP 404.
+
+Each entry contains `id`, `note`, and `book`. Book fields are `id`, `slug`, `title`, `subtitle`, `authorText`, `coverUrl`, `isbn13`, `firstPublishYear`, `hardcoverUrl`, and `goodreadsUrl`. Optional book metadata and notes can be `null`. Deleted books are omitted. When attribution is enabled, entries also include `contributors`, an array of `{ "displayName": "..." }` objects; otherwise that field is omitted. An empty attribution array means no contributor currently qualifies for public display.
+
+An Astro page can load a selected list during its build:
+
+```astro
+---
+const response = await fetch(`${import.meta.env.STORIED_ORIGIN}/api/v1/lists/favourites-2026-example`);
+if (!response.ok) throw new Error(`Book list request failed: ${response.status}`);
+const list = await response.json();
+const List = list.numbered ? 'ol' : 'ul';
+---
+
+<h1>{list.name}</h1>
+{list.description && <p>{list.description}</p>}
+<List>
+  {list.entries.map(({ book, note, contributors }) => (
+    <li>
+      <h2>{book.title}</h2>
+      <p>{book.authorText}</p>
+      {note && <p>{note}</p>}
+      {contributors?.length > 0 && <p>Suggested by {contributors.map((c) => c.displayName).join(', ')}</p>}
+    </li>
+  ))}
+</List>
+```
+
+Set `STORIED_ORIGIN` to the member application's origin and replace the example slug with one returned by the list index. These endpoints support cross-origin GET and OPTIONS requests and send `Cache-Control: no-store`. A statically built public site retains its copy until rebuilt, including after a list becomes private or a member withdraws consent. Changes in Storied do not trigger a public-site build automatically.
+
+Apply migration `0043_book_lists.sql` to the target database before using this feature.
 
 ## Stack
 

@@ -72,7 +72,7 @@
 					(isThread && !isSessionThread)
 				);
 			case '/library':
-				return ['/library', '/books', '/series', '/authors'].some(
+				return ['/library', '/books', '/series', '/authors', '/lists'].some(
 					(prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
 				);
 			case '/members':
