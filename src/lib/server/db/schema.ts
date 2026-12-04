@@ -6,7 +6,8 @@ import {
 	uniqueIndex,
 	index,
 	unique,
-	primaryKey
+	primaryKey,
+	check
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 
@@ -782,14 +783,18 @@ export const bookListEntries = sqliteTable(
 		listId: text('list_id')
 			.notNull()
 			.references(() => bookLists.id, { onDelete: 'cascade' }),
-		bookId: text('book_id')
-			.notNull()
-			.references(() => books.id, { onDelete: 'cascade' }),
+		bookId: text('book_id').references(() => books.id, { onDelete: 'cascade' }),
+		seriesId: text('series_id').references(() => series.id, { onDelete: 'cascade' }),
 		position: integer('position').notNull().default(0),
 		note: text('note')
 	},
 	(table) => [
 		uniqueIndex('book_list_entries_list_book').on(table.listId, table.bookId),
+		uniqueIndex('book_list_entries_list_series').on(table.listId, table.seriesId),
+		check(
+			'book_list_entries_one_subject',
+			sql`(${table.bookId} IS NOT NULL AND ${table.seriesId} IS NULL) OR (${table.bookId} IS NULL AND ${table.seriesId} IS NOT NULL)`
+		),
 		index('idx_book_list_entries_order').on(table.listId, table.position, table.id)
 	]
 );

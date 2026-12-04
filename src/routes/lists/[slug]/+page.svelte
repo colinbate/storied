@@ -3,6 +3,8 @@
 	import { pageTitle } from '$shared/brand';
 	import LibraryNav from '$lib/components/library-nav.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { Badge } from '$lib/components/ui/badge';
+	import LibraryBigIcon from '@lucide/svelte/icons/library-big';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	let { data } = $props();
 </script>
@@ -26,6 +28,7 @@
 	<!-- Restore Safari's list semantics when the visual markers are removed. -->
 	<svelte:element this={data.list.numbered ? 'ol' : 'ul'} role="list" class="list-none space-y-5">
 		{#each data.list.entries as entry, index (entry.id)}
+			{@const subject = (entry.book ?? entry.series)!}
 			<li
 				class="flex items-start gap-3 rounded-xl border border-border/70 bg-card p-4 text-card-foreground sm:gap-6 sm:p-6 lg:gap-8 lg:p-8"
 			>
@@ -39,8 +42,8 @@
 					class="grid min-w-0 flex-1 grid-cols-[5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:gap-x-6 lg:grid-cols-[9rem_minmax(0,1fr)] lg:gap-x-8"
 				>
 					<div class="row-start-1 sm:row-span-2">
-						{#if entry.book.coverUrl}<img
-								src={entry.book.coverUrl}
+						{#if subject.coverUrl}<img
+								src={subject.coverUrl}
 								alt=""
 								loading="lazy"
 								width="144"
@@ -51,7 +54,9 @@
 								aria-hidden="true"
 								class="flex aspect-2/3 items-center justify-center rounded-md bg-muted text-muted-foreground"
 							>
-								<BookOpenIcon class="size-8 sm:size-10" />
+								{#if entry.type === 'series'}<LibraryBigIcon
+										class="size-8 sm:size-10"
+									/>{:else}<BookOpenIcon class="size-8 sm:size-10" />{/if}
 							</div>
 						{/if}
 					</div>
@@ -61,13 +66,22 @@
 						>
 							<a
 								class="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-								href={resolve('/books/[slug]', { slug: entry.book.slug })}>{entry.book.title}</a
+								href={entry.type === 'series'
+									? resolve('/series/[slug]', { slug: subject.slug })
+									: resolve('/books/[slug]', { slug: subject.slug })}>{subject.title}</a
 							>
 						</h2>
-						{#if entry.book.authorText}<p
+						{#if entry.type === 'series'}<div class="flex flex-wrap items-center gap-2">
+								<Badge variant="outline">Series</Badge>
+								{#if entry.series?.bookCount != null}<span class="text-sm text-muted-foreground"
+										>{entry.series.bookCount}
+										{entry.series.bookCount === 1 ? 'book' : 'books'}</span
+									>{/if}
+							</div>{/if}
+						{#if subject.authorText}<p
 								class="text-sm wrap-anywhere text-muted-foreground sm:text-lg"
 							>
-								{entry.book.authorText}
+								{subject.authorText}
 							</p>{/if}
 					</div>
 					{#if entry.note || entry.contributors?.length}
@@ -89,6 +103,6 @@
 		{/each}
 	</svelte:element>
 	{#if data.list.entries.length === 0}<p class="text-muted-foreground">
-			This list has no books yet.
+			This list has no books or series yet.
 		</p>{/if}
 </div>

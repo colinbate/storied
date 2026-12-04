@@ -9,7 +9,7 @@
 	import { Label } from '$lib/components/ui/label';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select';
-	import BookPicker from '$lib/components/admin/book-picker.svelte';
+	import BookListPicker from '$lib/components/admin/book-list-picker.svelte';
 	import BookListRows from '$lib/components/admin/book-list-rows.svelte';
 	import BookListEntryDialog from '$lib/components/admin/book-list-entry-dialog.svelte';
 	import ConfirmButton from '$lib/components/confirm-button.svelte';
@@ -18,14 +18,17 @@
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 
 	let { data, form } = $props();
-	let selectedBook = $state<string | null>(null);
+	let selectedItem = $state<string | null>(null);
 	let addOpen = $state(false);
 	let settingsSaving = $state(false);
-	let addingBook = $state(false);
+	let addingEntry = $state(false);
 	let editingId = $state<string | null>(null);
 	const editing = $derived(data.entries.find(({ entry }) => entry.id === editingId));
 	const availableBooks = $derived(
 		data.books.filter((book) => !data.entries.some(({ entry }) => entry.bookId === book.id))
+	);
+	const availableSeries = $derived(
+		data.series.filter((series) => !data.entries.some(({ entry }) => entry.seriesId === series.id))
 	);
 	const contributionCounts = $derived.by(() => {
 		const counts: Record<string, number> = {};
@@ -46,18 +49,18 @@
 			}
 		};
 	};
-	const addBook: SubmitFunction = () => {
-		addingBook = true;
+	const addEntry: SubmitFunction = () => {
+		addingEntry = true;
 		return async ({ result, update }) => {
 			try {
 				await update({ reset: false });
 				if (result.type === 'success') {
-					selectedBook = null;
-					toast.success('Book added.');
+					selectedItem = null;
+					toast.success(String(result.data?.message ?? 'Entry added.'));
 				}
 				if (result.type === 'failure') toast.error(String(result.data?.error));
 			} finally {
-				addingBook = false;
+				addingEntry = false;
 			}
 		};
 	};
@@ -162,36 +165,40 @@
 	<section class="space-y-3" aria-labelledby="books-heading">
 		<div class="flex items-center justify-between gap-3">
 			<h2 id="books-heading" class="text-base font-semibold">
-				Books <span class="ml-1 font-normal text-muted-foreground">{data.entries.length}</span>
+				Books and series <span class="ml-1 font-normal text-muted-foreground"
+					>{data.entries.length}</span
+				>
 			</h2>
 			<Button
 				size="sm"
 				variant="outline"
 				onclick={() => (addOpen = !addOpen)}
 				aria-expanded={addOpen}
-				aria-controls="add-book-form"><PlusIcon />Add book</Button
+				aria-controls="add-book-form"><PlusIcon />Add book or series</Button
 			>
 		</div>
 		{#if addOpen}
 			<form
 				id="add-book-form"
 				method="POST"
-				action="?/addBook"
-				use:enhance={addBook}
-				aria-label="Add a book"
-				class="flex items-center gap-2"
+				action="?/addEntry"
+				use:enhance={addEntry}
+				aria-label="Add a book or series"
+				class="flex items-end gap-2"
 			>
-				<div class="min-w-0 flex-1">
-					<BookPicker
+				<div class="min-w-0 flex-1 space-y-1.5">
+					<Label for="list-subject">Book or series</Label>
+					<BookListPicker
+						id="list-subject"
+						series={availableSeries}
 						books={availableBooks}
-						name="bookId"
-						bind:selectedId={selectedBook}
+						bind:selectedId={selectedItem}
 						class="h-11"
-						placeholder="Choose a book from the library"
+						placeholder="Choose a book or series from the library"
 					/>
 				</div>
-				<Button type="submit" size="sm" disabled={addingBook}
-					>{addingBook ? 'Adding...' : 'Add'}</Button
+				<Button type="submit" size="sm" disabled={addingEntry}
+					>{addingEntry ? 'Adding...' : 'Add'}</Button
 				>
 			</form>
 		{/if}
@@ -218,8 +225,9 @@
 		<BookListEntryDialog
 			entry={{
 				id: editing.entry.id,
-				title: editing.book.title,
-				authorText: editing.book.authorText,
+				type: editing.subject.type,
+				title: editing.subject.title,
+				authorText: editing.subject.authorText,
 				note: editing.entry.note
 			}}
 			members={data.members}

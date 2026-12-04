@@ -7,6 +7,7 @@ import {
 	bookListEntries,
 	bookListContributions,
 	books,
+	series,
 	users
 } from '$lib/server/db/schema';
 import { newId } from '$lib/server/ids';
@@ -26,14 +27,16 @@ const touch = (locals: App.Locals, id: string) =>
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const list = await findList(locals, params.slug);
-	const [entries, catalog, members, contributions] = await Promise.all([
+	const [entries, catalog, seriesCatalog, members, contributions] = await Promise.all([
 		locals.db
 			.select({
 				entry: bookListEntries,
-				book: { title: books.title, deletedAt: books.deletedAt, authorText: books.authorText }
+				book: { title: books.title, deletedAt: books.deletedAt, authorText: books.authorText },
+				series: { title: series.title, deletedAt: series.deletedAt, authorText: series.authorText }
 			})
 			.from(bookListEntries)
-			.innerJoin(books, eq(bookListEntries.bookId, books.id))
+			.leftJoin(books, eq(bookListEntries.bookId, books.id))
+			.leftJoin(series, eq(bookListEntries.seriesId, series.id))
 			.where(eq(bookListEntries.listId, list.id))
 			.orderBy(asc(bookListEntries.position), asc(bookListEntries.id))
 			.all(),
@@ -42,6 +45,12 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			.from(books)
 			.where(isNull(books.deletedAt))
 			.orderBy(asc(books.title))
+			.all(),
+		locals.db
+			.select({ id: series.id, title: series.title, authorText: series.authorText })
+			.from(series)
+			.where(isNull(series.deletedAt))
+			.orderBy(asc(series.title))
 			.all(),
 		locals.db
 			.select({ id: users.id, displayName: users.displayName })
@@ -57,7 +66,20 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			.where(eq(bookListEntries.listId, list.id))
 			.all()
 	]);
-	return { list, entries, books: catalog, members, contributions };
+	return {
+		list,
+		entries: entries.map(({ entry, book, series }) => ({
+			entry,
+			subject: {
+				...(book ?? series)!,
+				type: series ? ('series' as const) : ('book' as const)
+			}
+		})),
+		books: catalog,
+		series: seriesCatalog,
+		members,
+		contributions
+	};
 };
 
 export const actions: Actions = {
@@ -89,37 +111,45 @@ export const actions: Actions = {
 			.where(eq(bookLists.id, list.id));
 		return { message: 'List saved.' };
 	},
-	addBook: async ({ locals, params, request }) => {
+	addEntry: async ({ locals, params, request }) => {
 		const list = await findList(locals, params.slug);
 		const data = await request.formData();
 		const bookId = text(data, 'bookId');
-		const book =
-			bookId &&
-			(await locals.db
-				.select({ id: books.id })
-				.from(books)
-				.where(and(eq(books.id, bookId), isNull(books.deletedAt)))
-				.get());
-		if (!book) return fail(400, { error: 'Choose a book from the library.' });
+		const seriesId = text(data, 'seriesId');
+		if ((!bookId && !seriesId) || (bookId && seriesId))
+			return fail(400, { error: 'Choose one book or series from the library.' });
+		const subject = bookId
+			? await locals.db
+					.select({ id: books.id })
+					.from(books)
+					.where(and(eq(books.id, bookId), isNull(books.deletedAt)))
+					.get()
+			: await locals.db
+					.select({ id: series.id })
+					.from(series)
+					.where(and(eq(series.id, seriesId!), isNull(series.deletedAt)))
+					.get();
+		if (!subject) return fail(400, { error: 'Choose a book or series from the library.' });
 		await locals.db.batch([
 			locals.db
 				.insert(bookListEntries)
 				.values({
 					id: newId(),
 					listId: list.id,
-					bookId: book.id,
+					bookId,
+					seriesId,
 					position: sql`(SELECT coalesce(max(position), -1) + 1 FROM book_list_entries WHERE list_id = ${list.id})`
 				})
 				.onConflictDoNothing(),
 			touch(locals, list.id)
 		]);
-		return { message: 'Book added to the list.' };
+		return { message: `${seriesId ? 'Series' : 'Book'} added to the list.` };
 	},
 	reorder: async ({ locals, params, request }) => {
 		const list = await findList(locals, params.slug);
 		const ids = (await request.formData()).getAll('entryId').map(String);
 		if (!ids.length || new Set(ids).size !== ids.length)
-			return fail(400, { error: 'Provide each book once in the new order.' });
+			return fail(400, { error: 'Provide each entry once in the new order.' });
 		const order = JSON.stringify(ids);
 		// Validate membership inside the update so concurrent additions and removals cannot
 		// turn an incomplete order into a partially saved list.
@@ -141,9 +171,9 @@ export const actions: Actions = {
 		]);
 		if (saved.length !== ids.length)
 			return fail(409, {
-				error: 'The list changed. Review the current books and try reordering again.'
+				error: 'The list changed. Review the current entries and try reordering again.'
 			});
-		return { message: 'Book order saved.' };
+		return { message: 'List order saved.' };
 	},
 	saveEntry: async ({ locals, params, request }) => {
 		const list = await findList(locals, params.slug);
@@ -159,7 +189,7 @@ export const actions: Actions = {
 		if (!entry) return fail(404, { error: 'List entry not found.' });
 		const note = text(data, 'note');
 		if ((note?.length ?? 0) > 5000)
-			return fail(400, { error: 'Use up to 5000 characters for the book note.' });
+			return fail(400, { error: 'Use up to 5000 characters for the entry note.' });
 		let input: unknown;
 		try {
 			input = JSON.parse(text(data, 'contributions') ?? '[]');
@@ -223,7 +253,7 @@ export const actions: Actions = {
 			),
 			touch(locals, list.id)
 		]);
-		return { message: 'Book details saved.' };
+		return { message: 'Entry details saved.' };
 	},
 	entry: async ({ locals, params, request }) => {
 		const list = await findList(locals, params.slug);
@@ -246,7 +276,7 @@ export const actions: Actions = {
 		} else if (operation === 'note') {
 			const note = text(data, 'note');
 			if ((note?.length ?? 0) > 5000)
-				return fail(400, { error: 'Use up to 5000 characters for the book note.' });
+				return fail(400, { error: 'Use up to 5000 characters for the entry note.' });
 			await locals.db.batch([
 				locals.db.update(bookListEntries).set({ note }).where(eq(bookListEntries.id, entry.id)),
 				touch(locals, list.id)

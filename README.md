@@ -48,13 +48,13 @@ There is currently no single switch that removes these public integration surfac
 
 Administrators manage lists at `/admin/lists`. Members browse shared lists through **Library > Book lists**. New lists start as drafts. Choose **Club members** to share within Storied, or **Public** to make the list available to unauthenticated API consumers. Names can change without changing a list's URL slug.
 
-Add books from the existing library and drag their handles to arrange them. Click a handle for move controls, or focus it and use Alt with the up or down arrow keys. Order changes save automatically. Numbering controls presentation; both numbered and bulleted lists retain their saved order. Each book can appear once per list and can have multiple contributors. The pencil button opens a dialog for the book note and member contributions, saved together. Book notes and list descriptions are reader-facing plain text. Contribution notes remain visible only to administrators.
+Add books or whole series from the existing library and drag their handles to arrange them. The picker searches both by title or author and labels each result as Book or Series. Series entries display a Series badge and link to the series page. Click a handle for move controls, or focus it and use Alt with the up or down arrow keys. Order changes save automatically. Numbering controls presentation; both numbered and bulleted lists retain their saved order. Each book or series can appear once per list and can have multiple contributors. A series and its individual books can appear together. The pencil button opens a dialog for the entry note and member contributions, saved together. Entry notes and list descriptions are reader-facing plain text. Contribution notes remain visible only to administrators.
 
 Attribution starts disabled. To include a member's name, record their consent on that specific contribution and enable **Show consenting contributors** for the list. Readers receive only consenting active members' display names. Member IDs, contact information, private notes, and consent records remain private. Clear the consent checkbox to withdraw attribution, or remove the contribution entirely.
 
 `GET /api/v1/lists` returns an array of public list summaries with `id`, `slug`, `name`, `description`, `numbered`, `showContributors`, and `updatedAt`. `GET /api/v1/lists/:slug` returns the same fields plus an `entries` array in display order. Unknown and non-public slugs return HTTP 404.
 
-Each entry contains `id`, `note`, and `book`. Book fields are `id`, `slug`, `title`, `subtitle`, `authorText`, `coverUrl`, `isbn13`, `firstPublishYear`, `hardcoverUrl`, and `goodreadsUrl`. Optional book metadata and notes can be `null`. Deleted books are omitted. When attribution is enabled, entries also include `contributors`, an array of `{ "displayName": "..." }` objects; otherwise that field is omitted. An empty attribution array means no contributor currently qualifies for public display.
+Each entry contains `id`, `note`, `type` (`book` or `series`), `book`, and `series`. Exactly one of `book` and `series` contains an object; the other is `null`. Book fields are `id`, `slug`, `title`, `subtitle`, `authorText`, `coverUrl`, `isbn13`, `firstPublishYear`, `hardcoverUrl`, and `goodreadsUrl`. Series fields are `id`, `slug`, `title`, `authorText`, `coverUrl`, `bookCount`, `isComplete`, `hardcoverUrl`, and `goodreadsUrl`. Optional metadata and notes can be `null`. Deleted books and series are omitted. Consumers that previously assumed every entry had a book must handle series entries before adding series to a public list. When attribution is enabled, entries also include `contributors`, an array of `{ "displayName": "..." }` objects; otherwise that field is omitted. An empty attribution array means no contributor currently qualifies for public display.
 
 An Astro page can load a selected list during its build:
 
@@ -69,10 +69,11 @@ const List = list.numbered ? 'ol' : 'ul';
 <h1>{list.name}</h1>
 {list.description && <p>{list.description}</p>}
 <List>
-  {list.entries.map(({ book, note, contributors }) => (
+  {list.entries.map(({ type, book, series, note, contributors }) => (
     <li>
-      <h2>{book.title}</h2>
-      <p>{book.authorText}</p>
+      <h2>{(book ?? series).title}</h2>
+      {type === 'series' && <p>Series</p>}
+      <p>{(book ?? series).authorText}</p>
       {note && <p>{note}</p>}
       {contributors?.length > 0 && <p>Suggested by {contributors.map((c) => c.displayName).join(', ')}</p>}
     </li>
@@ -82,7 +83,7 @@ const List = list.numbered ? 'ol' : 'ul';
 
 Set `STORIED_ORIGIN` to the member application's origin and replace the example slug with one returned by the list index. These endpoints support cross-origin GET and OPTIONS requests and send `Cache-Control: no-store`. A statically built public site retains its copy until rebuilt, including after a list becomes private or a member withdraws consent. Changes in Storied do not trigger a public-site build automatically.
 
-Apply migration `0043_book_lists.sql` to the target database before using this feature.
+Apply migrations through `0044_book_list_series.sql` to the target database before using series in lists. This migration preserves existing book entries, order, notes, contributions, and consent records.
 
 ## Stack
 
@@ -99,13 +100,15 @@ UI styling uses Tailwind CSS and a small set of local components built on Bits U
 
 ## Local development
 
-You will need Node.js 22 or newer, pnpm, and a Cloudflare account with Wrangler authenticated.
+You will need Node.js 22 or newer, PNPM 12.4.1 (pinned in both package manifests), and a Cloudflare account with Wrangler authenticated.
 
 ```sh
 pnpm install
 pnpm db:migrate
 pnpm dev
 ```
+
+[Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/#package-manager-versions) selects PNPM from the exact `packageManager` pin. Keep any `PNPM_VERSION` build variable consistent with that pin.
 
 The local migration command uses Wrangler's local D1 state. The application also expects the bindings declared in `wrangler.toml`; features backed by email, R2, queues, or the companion Worker need their corresponding local or remote resources.
 

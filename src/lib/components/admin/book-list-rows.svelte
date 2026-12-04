@@ -1,7 +1,12 @@
 <script lang="ts" module>
 	export type BookListEditorEntry = {
-		entry: { id: string; bookId: string; note: string | null };
-		book: { title: string; authorText: string | null; deletedAt: string | null };
+		entry: { id: string; bookId: string | null; seriesId: string | null; note: string | null };
+		subject: {
+			type: 'book' | 'series';
+			title: string;
+			authorText: string | null;
+			deletedAt: string | null;
+		};
 	};
 </script>
 
@@ -90,7 +95,7 @@
 		) as HTMLElement | undefined;
 		row?.querySelector<HTMLButtonElement>('[data-drag-handle]')?.focus({ preventScroll: true });
 		row?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-		const title = entries.find((e) => e.entry.id === id)?.book.title ?? 'Book';
+		const title = entries.find((e) => e.entry.id === id)?.subject.title ?? 'Entry';
 		announce(`${title}, position ${ids.indexOf(id) + 1} of ${ids.length}.`);
 		reorderForm?.requestSubmit();
 	}
@@ -224,12 +229,12 @@
 		async ({ result, update }) => {
 			try {
 				await update({ reset: false, invalidateAll: true });
-				if (result.type === 'success') toast.success('Book order saved.');
+				if (result.type === 'success') toast.success('List order saved.');
 				else {
 					toast.error(
-						result.type === 'failure' ? String(result.data?.error) : 'Unable to save book order.'
+						result.type === 'failure' ? String(result.data?.error) : 'Unable to save list order.'
 					);
-					announce('Book order could not be saved.');
+					announce('List order could not be saved.');
 				}
 			} finally {
 				pendingOrder = null;
@@ -240,7 +245,7 @@
 		() =>
 		async ({ result, update }) => {
 			await update({ reset: false });
-			if (result.type === 'success') toast.success('Book removed.');
+			if (result.type === 'success') toast.success('Entry removed.');
 			if (result.type === 'failure') toast.error(String(result.data?.error));
 		};
 	onDestroy(() => {
@@ -262,7 +267,7 @@
 />
 
 <p id="book-order-help" class="sr-only">
-	Drag a handle to reorder books, click it for move controls, or use Alt and the up or down arrow
+	Drag a handle to reorder entries, click it for move controls, or use Alt and the up or down arrow
 	keys.
 </p>
 <p role="status" class="sr-only">{announcement}</p>
@@ -270,10 +275,10 @@
 	bind:this={listElement}
 	data-drop={showDrop || undefined}
 	class="book-rows relative divide-y rounded-lg border"
-	aria-label="List books"
+	aria-label="List books and series"
 	aria-busy={savingOrder}
 >
-	{#each ordered as { entry, book }, index (entry.id)}
+	{#each ordered as { entry, subject }, index (entry.id)}
 		<li
 			data-entry-id={entry.id}
 			data-dragging={draggingId === entry.id || undefined}
@@ -294,7 +299,7 @@
 							size="icon"
 							class="drag-handle cursor-grab touch-none text-muted-foreground"
 							data-drag-handle
-							aria-label={`Reorder ${book.title}, position ${index + 1} of ${ordered.length}`}
+							aria-label={`Reorder ${subject.title}, position ${index + 1} of ${ordered.length}`}
 							aria-describedby="book-order-help"
 							aria-disabled={savingOrder}
 							onpointerdown={(event) => startDrag(event, entry.id)}
@@ -337,16 +342,21 @@
 					>{index + 1}.</span
 				>{/if}
 			<div class="min-w-0 flex-1">
-				<p class="truncate text-sm font-medium" title={book.title}>{book.title}</p>
-				{#if book.deletedAt}<p class="text-xs text-destructive">
+				<div class="flex min-w-0 items-center gap-2">
+					<p class="truncate text-sm font-medium" title={subject.title}>{subject.title}</p>
+					{#if subject.type === 'series'}<span
+							class="shrink-0 rounded border px-1.5 text-xs text-muted-foreground">Series</span
+						>{/if}
+				</div>
+				{#if subject.deletedAt}<p class="text-xs text-destructive">
 						Hidden, removed from library
-					</p>{:else if book.authorText}<p class="truncate text-xs text-muted-foreground">
-						{book.authorText}
+					</p>{:else if subject.authorText}<p class="truncate text-xs text-muted-foreground">
+						{subject.authorText}
 					</p>{/if}
 			</div>
 			<div class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-				{#if entry.note}<span title="Has a book note"
-						><StickyNoteIcon class="size-3.5" /><span class="sr-only">Has a book note</span></span
+				{#if entry.note}<span title="Has an entry note"
+						><StickyNoteIcon class="size-3.5" /><span class="sr-only">Has an entry note</span></span
 					>{/if}
 				{#if contributionCounts[entry.id]}<span
 						class="flex items-center gap-1"
@@ -360,8 +370,8 @@
 				<Button
 					variant="ghost"
 					size="icon"
-					title="Edit book details"
-					aria-label={`Edit ${book.title}`}
+					title="Edit entry details"
+					aria-label={`Edit ${subject.title}`}
 					disabled={savingOrder}
 					onclick={() => onedit(entry.id)}><PencilIcon /></Button
 				>
@@ -369,17 +379,17 @@
 					formAction="?/entry"
 					formData={{ entryId: entry.id, operation: 'remove' }}
 					enhance={remove}
-					confirmText="Click again to remove this book and its contributions"
+					confirmText="Click again to remove this entry and its contributions"
 					variant="ghost"
 					size="icon"
 					disabled={savingOrder}
-					title={`Remove ${book.title}`}
-					><Trash2Icon /><span class="sr-only">Remove {book.title}</span></ConfirmButton
+					title={`Remove ${subject.title}`}
+					><Trash2Icon /><span class="sr-only">Remove {subject.title}</span></ConfirmButton
 				>
 			</div>
 		</li>
 	{:else}<li class="px-4 py-6 text-sm text-muted-foreground">
-			No books yet. Add one from the library.
+			No books or series yet. Add one from the library.
 		</li>{/each}
 </ol>
 <form method="POST" action="?/reorder" use:enhance={reorder} bind:this={reorderForm} class="hidden">

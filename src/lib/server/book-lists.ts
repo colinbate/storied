@@ -1,6 +1,13 @@
-import { and, asc, desc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import type { ORM } from './db';
-import { bookLists, bookListEntries, bookListContributions, books, users } from './db/schema';
+import {
+	bookLists,
+	bookListEntries,
+	bookListContributions,
+	books,
+	series,
+	users
+} from './db/schema';
 
 // Public and member views share this explicit projection. Curator records never enter it.
 export const listFields = {
@@ -49,11 +56,31 @@ export async function visibleBookList(db: ORM, slug: string, publicOnly = false)
 				firstPublishYear: books.firstPublishYear,
 				hardcoverUrl: books.hardcoverUrl,
 				goodreadsUrl: books.goodreadsUrl
+			},
+			series: {
+				id: series.id,
+				slug: series.slug,
+				title: series.title,
+				authorText: series.authorText,
+				coverUrl: series.coverUrl,
+				bookCount: series.bookCount,
+				isComplete: series.isComplete,
+				hardcoverUrl: series.hardcoverUrl,
+				goodreadsUrl: series.goodreadsUrl
 			}
 		})
 		.from(bookListEntries)
-		.innerJoin(books, eq(bookListEntries.bookId, books.id))
-		.where(and(eq(bookListEntries.listId, list.id), isNull(books.deletedAt)))
+		.leftJoin(books, eq(bookListEntries.bookId, books.id))
+		.leftJoin(series, eq(bookListEntries.seriesId, series.id))
+		.where(
+			and(
+				eq(bookListEntries.listId, list.id),
+				or(
+					and(isNotNull(books.id), isNull(books.deletedAt)),
+					and(isNotNull(series.id), isNull(series.deletedAt))
+				)
+			)
+		)
 		.orderBy(asc(bookListEntries.position), asc(bookListEntries.id))
 		.all();
 	const contributors = list.showContributors
@@ -79,6 +106,7 @@ export async function visibleBookList(db: ORM, slug: string, publicOnly = false)
 		...list,
 		entries: entries.map((entry) => ({
 			...entry,
+			type: entry.series ? ('series' as const) : ('book' as const),
 			...(list.showContributors
 				? {
 						contributors: contributors

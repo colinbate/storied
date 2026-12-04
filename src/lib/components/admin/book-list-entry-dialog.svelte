@@ -18,7 +18,13 @@
 		contributions: initialContributions,
 		onclose
 	}: {
-		entry: { id: string; title: string; authorText: string | null; note: string | null };
+		entry: {
+			id: string;
+			type: 'book' | 'series';
+			title: string;
+			authorText: string | null;
+			note: string | null;
+		};
 		members: { id: string; displayName: string }[];
 		contributions: {
 			userId: string;
@@ -68,10 +74,10 @@
 			try {
 				await update({ reset: false });
 				if (result.type === 'success') {
-					toast.success('Book details saved.');
+					toast.success('Entry details saved.');
 					onclose();
 				} else if (result.type === 'failure') {
-					errorMessage = String(result.data?.error ?? 'Unable to save book details.');
+					errorMessage = String(result.data?.error ?? 'Unable to save entry details.');
 					toast.error(errorMessage);
 				}
 			} finally {
@@ -91,7 +97,7 @@
 		<Dialog.Header>
 			<Dialog.Title>Edit {entry.title}</Dialog.Title>
 			<Dialog.Description
-				>{entry.authorText ?? 'Book details and member contributions'}</Dialog.Description
+				>{entry.authorText ?? 'Entry details and member contributions'}</Dialog.Description
 			>
 		</Dialog.Header>
 		<form method="POST" action="?/saveEntry" use:enhance={save} class="space-y-5">
@@ -108,7 +114,7 @@
 				)}
 			/>
 			<div class="space-y-2">
-				<Label for="book-list-note">Book note</Label>
+				<Label for="book-list-note">{entry.type === 'series' ? 'Series note' : 'Book note'}</Label>
 				<Textarea
 					id="book-list-note"
 					name="note"
