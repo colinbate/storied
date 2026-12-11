@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SubjectReviewForm from '$lib/components/subject-review-form.svelte';
+	import MemberActivityNote from '$lib/components/member-activity-note.svelte';
 	import { pageTitle } from '$shared/brand';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -6,7 +8,6 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
-	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
@@ -17,7 +18,6 @@
 	import ClockIcon from '@lucide/svelte/icons/clock';
 	import LibraryIcon from '@lucide/svelte/icons/library';
 	import { toast } from 'svelte-sonner';
-	import MarkdownHint from '$lib/components/markdown-hint.svelte';
 	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
 	import { formatDate } from '$lib/date-format';
 	import SessionTime from '$lib/components/session-time.svelte';
@@ -26,7 +26,7 @@
 	import ClassificationBadges from '$lib/components/classification-badges.svelte';
 	import { BOOK_ACCESS_FORMAT_LABELS, parseBookAccessFormats } from '$shared/book-availability';
 
-	let { data } = $props();
+	let { data, form } = $props();
 	const timeZone = $derived(data.user?.timezone);
 	const externalSourceLabel = $derived(data.book.hardcoverUrl ? 'Hardcover' : 'Goodreads');
 	const externalSourceUrl = $derived(data.book.hardcoverUrl ?? data.book.goodreadsUrl);
@@ -208,6 +208,7 @@
 					>
 						<NativeSelect
 							name="readingStatus"
+							aria-label="Reading status"
 							onchange={(e) => e.currentTarget.form?.requestSubmit()}
 						>
 							<NativeSelectOption value="" disabled selected={!data.myBookRelation}>
@@ -265,42 +266,11 @@
 					</form>
 				</div>
 
-				<details class="rounded-lg border border-border">
-					<summary class="cursor-pointer px-4 py-3 font-medium">
-						{data.myBookRelation?.note ? 'Edit Review / Notes' : 'Add Review / Notes'}
-					</summary>
-					<form
-						method="POST"
-						action="?/updateNote"
-						use:enhance={() => {
-							return async ({ result, update }) => {
-								await update({ reset: false });
-								if (result.type === 'success') toast.success('Review updated!');
-							};
-						}}
-						class="space-y-3 border-t border-border/60 px-4 py-4"
-					>
-						<Textarea
-							name="note"
-							rows={4}
-							placeholder="Add a review or note about your experience with this book"
-							value={data.myBookRelation?.note ?? ''}
-						/>
-						<MarkdownHint />
-						<label class="flex items-center gap-2 text-sm text-muted-foreground">
-							<input
-								type="checkbox"
-								name="containsSpoilers"
-								class="rounded border-input"
-								checked={data.myBookRelation?.containsSpoilers ?? false}
-							/>
-							This note contains spoilers
-						</label>
-						<div class="flex items-center gap-2">
-							<Button type="submit" size="sm">Save notes</Button>
-						</div>
-					</form>
-				</details>
+				<SubjectReviewForm
+					subjectKind="book"
+					relation={data.myBookRelation}
+					noteUpdated={form?.noteUpdated === true}
+				/>
 			</div>
 		</div>
 	</div>
@@ -498,19 +468,10 @@
 							</div>
 						</div>
 
-						{#if item.relation.note}
-							<details class="mt-3 text-sm text-muted-foreground">
-								<summary class="cursor-pointer list-none font-medium text-foreground">
-									{item.relation.containsSpoilers ? 'Show spoiler note' : 'Show note'}
-								</summary>
-								<div
-									class="prose mt-2 max-w-none rounded-md bg-muted/40 p-3 text-sm dark:prose-invert"
-								>
-									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-									{@html item.relation.noteHtml}
-								</div>
-							</details>
-						{/if}
+						<MemberActivityNote
+							html={item.relation.noteHtml}
+							containsSpoilers={item.relation.containsSpoilers}
+						/>
 					</div>
 				{/each}
 			</Card.Content>

@@ -1,13 +1,12 @@
 <script lang="ts">
+	import SubjectReviewForm from '$lib/components/subject-review-form.svelte';
+	import MemberActivityNote from '$lib/components/member-activity-note.svelte';
 	import { pageTitle } from '$shared/brand';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { Textarea } from '$lib/components/ui/textarea/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import MarkdownHint from '$lib/components/markdown-hint.svelte';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
@@ -155,6 +154,7 @@
 				>
 					<NativeSelect
 						name="readingStatus"
+						aria-label="Reading status"
 						onchange={(e) => e.currentTarget.form?.requestSubmit()}
 					>
 						<NativeSelectOption value="" disabled selected={!data.mySeriesRelation}
@@ -165,6 +165,7 @@
 								{label}
 							</NativeSelectOption>
 						{/each}
+						<NativeSelectOption value="__clear__">Clear status</NativeSelectOption>
 					</NativeSelect>
 				</form>
 
@@ -211,51 +212,11 @@
 				</form>
 			</div>
 
-			<details class="rounded-lg border border-border">
-				<summary class="cursor-pointer px-4 py-3 font-medium">
-					{data.mySeriesRelation?.note ? 'Edit Review / Notes' : 'Add Review / Notes'}
-				</summary>
-				<form
-					method="POST"
-					action="?/updateNote"
-					use:enhance={() => {
-						return async ({ result, update }) => {
-							await update({ reset: false });
-							if (result.type === 'success') toast.success('Review updated!');
-						};
-					}}
-					class="space-y-3 border-t border-border/60 px-4 py-4"
-				>
-					<Label for="series-note">Review / Notes</Label>
-					<p id="series-note-help" class="text-xs text-muted-foreground">
-						Visible to club members.
-					</p>
-					<Textarea
-						name="note"
-						rows={4}
-						id="series-note"
-						aria-describedby="series-note-help"
-						placeholder="Review the series or add notes, such as release news for the next book."
-						value={data.mySeriesRelation?.note ?? ''}
-					/>
-					<MarkdownHint />
-					<label class="flex items-center gap-2 text-sm text-muted-foreground">
-						<input
-							type="checkbox"
-							name="containsSpoilers"
-							class="rounded border-input"
-							checked={data.mySeriesRelation?.containsSpoilers ?? false}
-						/>
-						This note contains spoilers
-					</label>
-					{#if form?.noteUpdated}
-						<p role="status" class="text-sm">Notes saved.</p>
-					{/if}
-					<div class="flex items-center gap-2">
-						<Button type="submit" size="sm">Save notes</Button>
-					</div>
-				</form>
-			</details>
+			<SubjectReviewForm
+				subjectKind="series"
+				relation={data.mySeriesRelation}
+				noteUpdated={form?.noteUpdated === true}
+			/>
 		</div>
 	</div>
 
@@ -369,19 +330,10 @@
 							</div>
 						</div>
 
-						{#if item.relation.note}
-							<details class="mt-3 text-sm text-muted-foreground">
-								<summary class="cursor-pointer list-none font-medium text-foreground">
-									{item.relation.containsSpoilers ? 'Show spoiler note' : 'Show note'}
-								</summary>
-								<div
-									class="prose mt-2 max-w-none rounded-md bg-muted/40 p-3 text-sm dark:prose-invert"
-								>
-									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-									{@html item.relation.noteHtml}
-								</div>
-							</details>
-						{/if}
+						<MemberActivityNote
+							html={item.relation.noteHtml}
+							containsSpoilers={item.relation.containsSpoilers}
+						/>
 					</div>
 				{/each}
 			</Card.Content>
