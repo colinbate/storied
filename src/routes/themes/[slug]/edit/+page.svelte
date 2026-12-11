@@ -17,6 +17,7 @@
 	import EyeIcon from '@lucide/svelte/icons/eye';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
+	import SessionNav from '$lib/components/session-nav.svelte';
 	import { toast } from 'svelte-sonner';
 
 	let { data, form } = $props();
@@ -33,15 +34,21 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(`${data.theme.name} · Theme Admin`)}</title>
+	<title>{pageTitle(`Edit ${data.theme.name}`)}</title>
 </svelte:head>
 
 <div class="space-y-6">
+	<SessionNav />
 	<div class="flex flex-wrap items-center gap-2">
-		<Button variant="ghost" size="icon-sm" href={resolve('/admin/themes')}>
+		<Button
+			variant="ghost"
+			size="icon-sm"
+			href={resolve('/themes/[slug]', { slug: data.theme.slug })}
+			aria-label="Back to theme"
+		>
 			<ArrowLeftIcon class="h-4 w-4" />
 		</Button>
-		<h1 class="text-2xl font-bold">{data.theme.name}</h1>
+		<h1 class="text-2xl font-bold">Edit {data.theme.name}</h1>
 		<Badge variant="secondary">{data.theme.status}</Badge>
 		<Button
 			variant="outline"
@@ -50,26 +57,29 @@
 			class="ml-auto"
 		>
 			<EyeIcon class="h-4 w-4" />
-			Member View
+			View Theme
 		</Button>
 	</div>
 
 	{#if form?.error}
-		<div class="rounded border border-destructive p-3 text-destructive">{form.error}</div>
+		<div role="alert" class="rounded border border-destructive p-3 text-destructive">
+			{form.error}
+		</div>
 	{/if}
 
 	<Card.Root>
 		<Card.Header>
 			<Card.Title class="text-base">Theme Content</Card.Title>
 			<Card.Description>
-				The description is the short pitch. The guide supplies the full theme content used by
-				sessions.
+				Update the theme’s pitch, guide, and examples. Changes also appear on sessions using this
+				theme.
 			</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<form
 				method="POST"
 				action="?/update"
+				aria-label="Theme content"
 				use:enhance={() => {
 					saving = true;
 					return async ({ result, update }) => {
@@ -85,7 +95,7 @@
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div class="space-y-2">
 						<Label for="name">Name</Label>
-						<Input id="name" name="name" value={data.theme.name} required />
+						<Input id="name" name="name" value={data.theme.name} minlength={2} required />
 					</div>
 					<div class="space-y-2">
 						<Label for="status">Status</Label>
@@ -116,7 +126,7 @@
 						<MarkdownHint />
 					</div>
 					<div class="space-y-2 sm:col-span-2">
-						<Label for="exampleText">Submitted Examples</Label>
+						<Label for="exampleText">Examples</Label>
 						<Textarea
 							id="exampleText"
 							name="exampleText"
@@ -124,13 +134,12 @@
 							value={data.theme.exampleText ?? ''}
 						/>
 						<p class="text-xs text-muted-foreground">
-							Free-form examples supplied with the original suggestion.
+							Books, authors, or references that fit this theme.
 						</p>
 					</div>
 				</div>
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex flex-wrap gap-3 text-xs text-muted-foreground">
-						<span class="font-mono">{data.theme.slug}</span>
 						{#if data.submitter}<span>Submitted by {data.submitter.displayName}</span>{/if}
 					</div>
 					<Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Theme'}</Button>
@@ -160,7 +169,7 @@
 							{/if}
 							<a
 								class="min-w-0 flex-1 hover:underline"
-								href={resolve('/admin/books/[slug]', { slug: entry.book.slug })}
+								href={resolve('/books/[slug]', { slug: entry.book.slug })}
 							>
 								<span class="block truncate font-medium">{entry.book.title}</span>
 								{#if entry.book.authorText}
@@ -174,10 +183,10 @@
 								formAction="?/removeBook"
 								formData={{ bookId: entry.book.id }}
 								variant="ghost"
-								size="icon-sm"
-								title="Remove book"
+								size="sm"
 							>
 								<XIcon class="h-4 w-4" />
+								Remove
 							</ConfirmButton>
 						</div>
 					{/each}
@@ -191,6 +200,7 @@
 			<form
 				method="POST"
 				action="?/addBook"
+				aria-label="Add a theme book"
 				use:enhance={() => {
 					saving = true;
 					return async ({ result, update }) => {
@@ -232,6 +242,7 @@
 				<form
 					method="POST"
 					action="?/addBooks"
+					aria-label="Add multiple theme books"
 					use:enhance={() => {
 						saving = true;
 						return async ({ update }) => {
@@ -301,7 +312,7 @@
 			<Card.Content class="divide-y p-0">
 				{#each data.sessions as session (session.id)}
 					<a
-						href={resolve('/admin/sessions/[slug]', { slug: session.slug })}
+						href={resolve('/sessions/[slug]', { slug: session.slug })}
 						class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/40"
 					>
 						<span class="font-medium">{session.title}</span>

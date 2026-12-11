@@ -10,6 +10,7 @@
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import LightbulbIcon from '@lucide/svelte/icons/lightbulb';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { toast } from 'svelte-sonner';
 	import SessionNav from '$lib/components/session-nav.svelte';
@@ -20,6 +21,7 @@
 
 	let { data, form } = $props();
 	let saving = $state(false);
+	let showArchived = $state(false);
 	let showCreateForm = $state(false);
 	let createNameInput = $state<HTMLInputElement | null>(null);
 	let themes = $derived(data.themes);
@@ -29,7 +31,8 @@
 	const statusGroups = $derived([
 		{ status: 'shortlist', title: 'Shortlist' },
 		{ status: 'idea', title: 'Ideas' },
-		{ status: 'selected', title: 'Selected' }
+		{ status: 'selected', title: 'Selected' },
+		...(showArchived ? [{ status: 'archived', title: 'Archived' } as const] : [])
 	] as const);
 
 	function sessionsForTheme(themeId: string) {
@@ -98,7 +101,12 @@
 			<h1 class="text-2xl font-bold">Themes</h1>
 			<p class="text-muted-foreground">Ideas, shortlists, and past prompts for future sessions.</p>
 		</div>
-		<Button onclick={toggleCreateForm} size="sm">
+		<Button
+			onclick={toggleCreateForm}
+			size="sm"
+			aria-expanded={showCreateForm}
+			aria-controls="create-theme"
+		>
 			<PlusIcon class="h-4 w-4" />
 			Add Theme
 		</Button>
@@ -111,7 +119,7 @@
 	{/if}
 
 	{#if showCreateForm}
-		<Card.Root>
+		<Card.Root id="create-theme">
 			<Card.Header>
 				<Card.Title class="text-base">Suggest a Theme</Card.Title>
 				<Card.Description>
@@ -148,6 +156,7 @@
 								name="name"
 								placeholder="e.g. Haunted Futures"
 								bind:ref={createNameInput}
+								minlength={2}
 								required
 							/>
 						</div>
@@ -189,6 +198,11 @@
 		</Card.Root>
 	{/if}
 
+	<label class="flex items-center gap-2 text-sm">
+		<input type="checkbox" bind:checked={showArchived} class="accent-primary" />
+		Show archived themes
+	</label>
+
 	{#each statusGroups as group (group.status)}
 		{@const groupThemes = themesFor(group.status)}
 		<section class="space-y-3">
@@ -212,8 +226,8 @@
 						{@const linkedSessions = sessionsForTheme(theme.id)}
 						<Card.Root class="h-full">
 							<Card.Header>
-								<div class="flex items-start justify-between gap-3">
-									<div class="min-w-0">
+								<div class="flex flex-wrap items-start justify-between gap-3">
+									<div class="min-w-0 flex-1">
 										<Card.Title class="text-base">
 											<a
 												href={resolve('/themes/[slug]', { slug: theme.slug })}
@@ -224,8 +238,16 @@
 										</Card.Title>
 									</div>
 
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										href={resolve('/themes/[slug]/edit', { slug: theme.slug })}
+										aria-label={`Edit ${theme.name}`}
+									>
+										<PencilIcon class="h-4 w-4" />
+									</Button>
 									{#if linkedSessions.length > 0}
-										<div class="flex flex-wrap gap-2">
+										<div class="flex w-full flex-wrap gap-2">
 											{#each linkedSessions as session (session.id)}
 												<a href={resolve('/sessions/[slug]', { slug: session.slug })}>
 													<Badge variant="outline">{session.title}</Badge>

@@ -27,11 +27,11 @@
 				<ArrowLeftIcon class="h-4 w-4" />
 			</Button>
 			<Badge variant="secondary">{data.theme.status}</Badge>
-			{#if data.permissions.has('sessions:edit')}
+			{#if data.permissions.has('access:general')}
 				<Button
 					variant="outline"
 					size="sm"
-					href={resolve('/admin/themes/[slug]', { slug: data.theme.slug })}
+					href={resolve('/themes/[slug]/edit', { slug: data.theme.slug })}
 					class="ml-auto"
 				>
 					<PencilIcon class="h-4 w-4" />

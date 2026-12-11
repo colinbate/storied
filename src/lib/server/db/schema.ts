@@ -1130,8 +1130,10 @@ export const userSubjects = sqliteTable(
 		subjectId: text('subject_id').notNull(),
 		/** Allowed values: 'want_to_read' | 'reading' | 'read' | 'did_not_finish' */
 		readingStatus: text('reading_status').notNull().default('want_to_read'),
-		/** 0 = not recommended, 1 = recommended */
+		/** Whether the member recommends this subject. */
 		isRecommended: integer('is_recommended', { mode: 'boolean' }).notNull().default(false),
+		/** An explicit negative opinion, separate from having no opinion. */
+		isNotRecommended: integer('is_not_recommended', { mode: 'boolean' }).notNull().default(false),
 		note: text('note'),
 		/** 1–5 star rating */
 		rating: integer('rating'),
@@ -1146,7 +1148,11 @@ export const userSubjects = sqliteTable(
 	(table) => [
 		primaryKey({ columns: [table.userId, table.subjectType, table.subjectId] }),
 		index('idx_user_subjects_user').on(table.userId, table.updatedAt),
-		index('idx_user_subjects_subject').on(table.subjectType, table.subjectId)
+		index('idx_user_subjects_subject').on(table.subjectType, table.subjectId),
+		check(
+			'chk_user_subjects_recommendation',
+			sql`${table.isNotRecommended} IN (0, 1) AND (${table.isNotRecommended} = 0 OR ${table.isRecommended} = 0)`
+		)
 	]
 );
 

@@ -2,8 +2,9 @@ import { sessionAccessCondition } from '$lib/server/session-lifecycle';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { books, sessions, themeBooks, themes } from '$lib/server/db/schema';
+import { requirePermission } from '$lib/server/auth';
 import { createTheme } from '$lib/server/themes';
-import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
+import { asc, desc, eq, isNull } from 'drizzle-orm';
 
 function getOptionalString(data: FormData, key: string) {
 	return data.get(key)?.toString()?.trim() || null;
@@ -11,12 +12,7 @@ function getOptionalString(data: FormData, key: string) {
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const [themeRows, sessionRows, themeBookRows] = await Promise.all([
-		locals.db
-			.select()
-			.from(themes)
-			.where(ne(themes.status, 'archived'))
-			.orderBy(asc(themes.name))
-			.all(),
+		locals.db.select().from(themes).orderBy(asc(themes.name)).all(),
 		locals.db
 			.select({
 				id: sessions.id,
@@ -44,7 +40,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			.from(themeBooks)
 			.innerJoin(books, eq(themeBooks.bookId, books.id))
 			.innerJoin(themes, eq(themeBooks.themeId, themes.id))
-			.where(and(ne(themes.status, 'archived'), isNull(books.deletedAt)))
+			.where(isNull(books.deletedAt))
 			.orderBy(asc(books.title))
 			.all()
 	]);
@@ -54,6 +50,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	create: async ({ request, locals }) => {
+		requirePermission(locals, 'access:general');
 		const data = await request.formData();
 		const name = getOptionalString(data, 'name');
 

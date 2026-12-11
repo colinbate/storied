@@ -44,6 +44,12 @@ A club can run Storied without a public site, but that is not yet a first-class 
 
 There is currently no single switch that removes these public integration surfaces. Adding an explicit private-only mode—or deciding whether the public and private experiences should live together—is a future architectural consideration rather than part of the present setup.
 
+Members can recommend a book or series, or choose **Don’t recommend** on its page. Choosing one clears the other; selecting the current opinion again clears it. Both totals appear on book and series pages. Individual book opinions also appear in member activity. Reviews and reading progress remain separate.
+
+Members can edit any theme from **Themes**, including its name, description, guide, examples, status, and linked books. **Show archived themes** reveals themes that can be restored through the editor. Guide changes also appear on sessions using that theme. The former admin theme URLs redirect to the member pages.
+
+Apply migrations through `0045_negative_recommendations.sql` before running the updated application. Existing recommendations remain positive; existing records start without a negative opinion.
+
 ## Book lists and public API
 
 Administrators manage lists at `/admin/lists`. Members browse shared lists through **Library > Book lists**. New lists start as drafts. Choose **Club members** to share within Storied, or **Public** to make the list available to unauthenticated API consumers. Names can change without changing a list's URL slug.

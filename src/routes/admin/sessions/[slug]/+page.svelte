@@ -371,7 +371,7 @@
 							{#if selectedTheme}
 								<a
 									class="mt-2 inline-block text-xs text-primary hover:underline"
-									href={resolve('/admin/themes/[slug]', { slug: selectedTheme.slug })}
+									href={resolve('/themes/[slug]/edit', { slug: selectedTheme.slug })}
 								>
 									Edit the theme guide
 								</a>

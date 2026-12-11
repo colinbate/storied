@@ -123,6 +123,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		)
 	);
 
+	const notRecommendCount = await locals.db.$count(
+		userSubjects,
+		and(
+			eq(userSubjects.subjectType, SUBJECT),
+			eq(userSubjects.subjectId, book.id),
+			eq(userSubjects.isNotRecommended, true)
+		)
+	);
+
 	const readCount = await locals.db.$count(
 		userSubjects,
 		and(
@@ -142,6 +151,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			relation: {
 				readingStatus: userSubjects.readingStatus,
 				isRecommended: userSubjects.isRecommended,
+				isNotRecommended: userSubjects.isNotRecommended,
 				note: userSubjects.note,
 				containsSpoilers: userSubjects.containsSpoilers,
 				updatedAt: userSubjects.updatedAt
@@ -156,6 +166,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				eq(users.status, 'active'),
 				or(
 					eq(userSubjects.isRecommended, true),
+					eq(userSubjects.isNotRecommended, true),
 					ne(userSubjects.readingStatus, 'want_to_read'),
 					isNotNull(userSubjects.note)
 				)
@@ -258,6 +269,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		),
 		stats: {
 			recommendations: recommendCount,
+			notRecommendations: notRecommendCount,
 			readers: readCount
 		}
 	};
@@ -296,7 +308,12 @@ export const actions: Actions = {
 				.get();
 
 			if (existing) {
-				if (existing.isRecommended || existing.note || existing.featuredOnProfile) {
+				if (
+					existing.isRecommended ||
+					existing.isNotRecommended ||
+					existing.note ||
+					existing.featuredOnProfile
+				) {
 					await locals.db
 						.update(userSubjects)
 						.set({
@@ -376,7 +393,13 @@ export const actions: Actions = {
 			)
 			.get();
 
-		if (!note && existing && !existing.isRecommended && !existing.featuredOnProfile) {
+		if (
+			!note &&
+			existing &&
+			!existing.isRecommended &&
+			!existing.isNotRecommended &&
+			!existing.featuredOnProfile
+		) {
 			if (existing.readingStatus === 'want_to_read') {
 				await locals.db
 					.delete(userSubjects)
@@ -421,7 +444,7 @@ export const actions: Actions = {
 
 		const book = await locals.db.select().from(books).where(eq(books.slug, params.slug)).get();
 
-		if (!book) {
+		if (!book || book.deletedAt) {
 			throw error(404, 'Book not found');
 		}
 
@@ -437,10 +460,35 @@ export const actions: Actions = {
 				target: [userSubjects.userId, userSubjects.subjectType, userSubjects.subjectId],
 				set: {
 					isRecommended: sql`1 - ${userSubjects.isRecommended}`,
+					isNotRecommended: false,
 					updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`
 				}
 			});
 
+		return { recommendToggled: true };
+	},
+
+	toggleNotRecommend: async ({ locals, params }) => {
+		if (!locals.user) throw redirect(302, '/auth/login');
+		const book = await locals.db.select().from(books).where(eq(books.slug, params.slug)).get();
+		if (!book || book.deletedAt) throw error(404, 'Book not found');
+
+		await locals.db
+			.insert(userSubjects)
+			.values({
+				userId: locals.user.id,
+				subjectType: SUBJECT,
+				subjectId: book.id,
+				isNotRecommended: true
+			})
+			.onConflictDoUpdate({
+				target: [userSubjects.userId, userSubjects.subjectType, userSubjects.subjectId],
+				set: {
+					isRecommended: false,
+					isNotRecommended: sql`1 - ${userSubjects.isNotRecommended}`,
+					updatedAt: sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`
+				}
+			});
 		return { recommendToggled: true };
 	},
 

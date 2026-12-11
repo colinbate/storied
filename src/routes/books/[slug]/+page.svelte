@@ -10,6 +10,7 @@
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
+	import ThumbsDownIcon from '@lucide/svelte/icons/thumbs-down';
 	import HeartIcon from '@lucide/svelte/icons/heart';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
@@ -175,11 +176,15 @@
 			</div>
 
 			<!-- Stats -->
-			<div class="flex items-center gap-4 text-sm text-muted-foreground">
+			<div class="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
 				<span class="flex items-center gap-1">
 					<HeartIcon class="h-4 w-4" />
 					{data.stats.recommendations}
 					{data.stats.recommendations === 1 ? 'recommendation' : 'recommendations'}
+				</span>
+				<span class="flex items-center gap-1">
+					<ThumbsDownIcon class="h-4 w-4" />
+					{data.stats.notRecommendations} don’t recommend
 				</span>
 				<span class="flex items-center gap-1">
 					<UsersIcon class="h-4 w-4" />
@@ -229,11 +234,33 @@
 					>
 						<Button
 							variant={data.myBookRelation?.isRecommended ? 'default' : 'outline'}
+							aria-pressed={data.myBookRelation?.isRecommended ?? false}
 							size="sm"
 							type="submit"
 						>
 							<HeartIcon class="h-4 w-4" />
 							{data.myBookRelation?.isRecommended ? 'Recommended' : 'Recommend'}
+						</Button>
+					</form>
+
+					<form
+						method="POST"
+						action="?/toggleNotRecommend"
+						use:enhance={() => {
+							return async ({ result, update }) => {
+								await update();
+								if (result.type === 'success') toast.success('Recommendation updated!');
+							};
+						}}
+					>
+						<Button
+							variant={data.myBookRelation?.isNotRecommended ? 'default' : 'outline'}
+							aria-pressed={data.myBookRelation?.isNotRecommended ?? false}
+							size="sm"
+							type="submit"
+						>
+							<ThumbsDownIcon class="h-4 w-4" />
+							Don’t recommend
 						</Button>
 					</form>
 				</div>
@@ -425,7 +452,7 @@
 			<Card.Header>
 				<Card.Title class="text-base">Member Activity</Card.Title>
 				<Card.Description>
-					See who has read, recommended, or left notes for this book.
+					See members’ reading progress, opinions, and notes for this book.
 				</Card.Description>
 			</Card.Header>
 			<Card.Content class="space-y-3">
@@ -462,6 +489,8 @@
 								<Badge variant="outline">{statusLabel(item.relation.readingStatus)}</Badge>
 								{#if item.relation.isRecommended}
 									<Badge>Recommended</Badge>
+								{:else if item.relation.isNotRecommended}
+									<Badge variant="secondary">Doesn’t recommend</Badge>
 								{/if}
 								{#if item.relation.containsSpoilers && item.relation.note}
 									<Badge variant="secondary">Spoilers</Badge>

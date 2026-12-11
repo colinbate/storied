@@ -9,6 +9,7 @@
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
+	import ThumbsDownIcon from '@lucide/svelte/icons/thumbs-down';
 	import HeartIcon from '@lucide/svelte/icons/heart';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import LibraryBigIcon from '@lucide/svelte/icons/library-big';
@@ -116,11 +117,15 @@
 				{/if}
 			</div>
 
-			<div class="flex items-center gap-4 text-sm text-muted-foreground">
+			<div class="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
 				<span class="flex items-center gap-1">
 					<HeartIcon class="h-4 w-4" />
 					{data.stats.recommendations}
 					{data.stats.recommendations === 1 ? 'recommendation' : 'recommendations'}
+				</span>
+				<span class="flex items-center gap-1">
+					<ThumbsDownIcon class="h-4 w-4" />
+					{data.stats.notRecommendations} don’t recommend
 				</span>
 				<span class="flex items-center gap-1">
 					<UsersIcon class="h-4 w-4" />
@@ -168,11 +173,33 @@
 				>
 					<Button
 						variant={data.mySeriesRelation?.isRecommended ? 'default' : 'outline'}
+						aria-pressed={data.mySeriesRelation?.isRecommended ?? false}
 						size="sm"
 						type="submit"
 					>
 						<HeartIcon class="h-4 w-4" />
 						{data.mySeriesRelation?.isRecommended ? 'Recommended' : 'Recommend'}
+					</Button>
+				</form>
+
+				<form
+					method="POST"
+					action="?/toggleNotRecommend"
+					use:enhance={() => {
+						return async ({ result, update }) => {
+							await update();
+							if (result.type === 'success') toast.success('Recommendation updated!');
+						};
+					}}
+				>
+					<Button
+						variant={data.mySeriesRelation?.isNotRecommended ? 'default' : 'outline'}
+						aria-pressed={data.mySeriesRelation?.isNotRecommended ?? false}
+						size="sm"
+						type="submit"
+					>
+						<ThumbsDownIcon class="h-4 w-4" />
+						Don’t recommend
 					</Button>
 				</form>
 			</div>

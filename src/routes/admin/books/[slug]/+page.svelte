@@ -340,7 +340,7 @@
 			{#if data.themeLinks.length > 0}
 				<div class="flex flex-wrap gap-2">
 					{#each data.themeLinks as entry (entry.theme.id)}
-						<a href={resolve('/admin/themes/[slug]', { slug: entry.theme.slug })}>
+						<a href={resolve('/themes/[slug]/edit', { slug: entry.theme.slug })}>
 							<Badge variant="secondary">{entry.theme.name}</Badge>
 						</a>
 					{/each}
@@ -348,7 +348,7 @@
 			{:else}
 				<p class="text-sm text-muted-foreground">No themes linked to this book.</p>
 			{/if}
-			<Button variant="outline" size="sm" href={resolve('/admin/themes')}>Manage Themes</Button>
+			<Button variant="outline" size="sm" href={resolve('/themes')}>Manage Themes</Button>
 		</Card.Content>
 	</Card.Root>
 

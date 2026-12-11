@@ -53,7 +53,7 @@
 			show: data.permissions.has('sessions:edit')
 		},
 		{
-			href: '/admin/themes',
+			href: '/themes',
 			label: 'Themes',
 			icon: LightbulbIcon,
 			show: data.permissions.has('sessions:edit')
