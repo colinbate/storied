@@ -5,6 +5,9 @@
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Textarea } from '$lib/components/ui/textarea/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import MarkdownHint from '$lib/components/markdown-hint.svelte';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import * as Avatar from '$lib/components/ui/avatar/index.js';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
@@ -22,7 +25,7 @@
 	import LibraryBreadcrumb from '$lib/components/library-breadcrumb.svelte';
 	import ClassificationBadges from '$lib/components/classification-badges.svelte';
 
-	let { data } = $props();
+	let { data, form } = $props();
 	const timeZone = $derived(data.user?.timezone);
 	const externalSourceLabel = $derived(data.series.hardcoverUrl ? 'Hardcover' : 'Goodreads');
 	const externalSourceUrl = $derived(data.series.hardcoverUrl ?? data.series.goodreadsUrl);
@@ -33,6 +36,10 @@
 		read: 'Read',
 		did_not_finish: 'Did Not Finish'
 	};
+
+	function statusLabel(status: string) {
+		return statusLabels[status] ?? status;
+	}
 
 	const statusOptions = Object.entries(statusLabels);
 </script>
@@ -203,6 +210,52 @@
 					</Button>
 				</form>
 			</div>
+
+			<details class="rounded-lg border border-border">
+				<summary class="cursor-pointer px-4 py-3 font-medium">
+					{data.mySeriesRelation?.note ? 'Edit Review / Notes' : 'Add Review / Notes'}
+				</summary>
+				<form
+					method="POST"
+					action="?/updateNote"
+					use:enhance={() => {
+						return async ({ result, update }) => {
+							await update({ reset: false });
+							if (result.type === 'success') toast.success('Review updated!');
+						};
+					}}
+					class="space-y-3 border-t border-border/60 px-4 py-4"
+				>
+					<Label for="series-note">Review / Notes</Label>
+					<p id="series-note-help" class="text-xs text-muted-foreground">
+						Visible to club members.
+					</p>
+					<Textarea
+						name="note"
+						rows={4}
+						id="series-note"
+						aria-describedby="series-note-help"
+						placeholder="Review the series or add notes, such as release news for the next book."
+						value={data.mySeriesRelation?.note ?? ''}
+					/>
+					<MarkdownHint />
+					<label class="flex items-center gap-2 text-sm text-muted-foreground">
+						<input
+							type="checkbox"
+							name="containsSpoilers"
+							class="rounded border-input"
+							checked={data.mySeriesRelation?.containsSpoilers ?? false}
+						/>
+						This note contains spoilers
+					</label>
+					{#if form?.noteUpdated}
+						<p role="status" class="text-sm">Notes saved.</p>
+					{/if}
+					<div class="flex items-center gap-2">
+						<Button type="submit" size="sm">Save notes</Button>
+					</div>
+				</form>
+			</details>
 		</div>
 	</div>
 
@@ -260,6 +313,76 @@
 							{/if}
 						</div>
 					</a>
+				{/each}
+			</Card.Content>
+		</Card.Root>
+	{/if}
+
+	{#if data.memberConnections.length > 0}
+		<Card.Root>
+			<Card.Header>
+				<Card.Title class="text-base">Member Activity</Card.Title>
+				<Card.Description>
+					See members’ reading progress, opinions, and notes for this series.
+				</Card.Description>
+			</Card.Header>
+			<Card.Content class="space-y-3">
+				{#each data.memberConnections as item (item.member.id)}
+					<div class="rounded-lg border border-border/60 p-3">
+						<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+							<div class="flex min-w-0 items-center gap-3">
+								<Avatar.Root class="h-9 w-9 shrink-0">
+									{#if item.member.avatarUrl}
+										<Avatar.Image src={item.member.avatarUrl} alt={item.member.displayName} />
+									{/if}
+									<Avatar.Fallback>
+										{item.member.displayName.charAt(0).toUpperCase()}
+									</Avatar.Fallback>
+								</Avatar.Root>
+								<div class="min-w-0">
+									{#if item.canViewProfile}
+										<a
+											href={resolve(`/members/${item.member.id}`)}
+											class="font-medium hover:underline"
+										>
+											{item.member.displayName}
+										</a>
+									{:else}
+										<p class="font-medium">{item.member.displayName}</p>
+									{/if}
+									<p class="text-xs text-muted-foreground">
+										Updated {formatDate(item.relation.updatedAt, { timeZone })}
+									</p>
+								</div>
+							</div>
+
+							<div class="flex flex-wrap items-center gap-2">
+								<Badge variant="outline">{statusLabel(item.relation.readingStatus)}</Badge>
+								{#if item.relation.isRecommended}
+									<Badge>Recommended</Badge>
+								{:else if item.relation.isNotRecommended}
+									<Badge variant="secondary">Doesn’t recommend</Badge>
+								{/if}
+								{#if item.relation.containsSpoilers && item.relation.note}
+									<Badge variant="secondary">Spoilers</Badge>
+								{/if}
+							</div>
+						</div>
+
+						{#if item.relation.note}
+							<details class="mt-3 text-sm text-muted-foreground">
+								<summary class="cursor-pointer list-none font-medium text-foreground">
+									{item.relation.containsSpoilers ? 'Show spoiler note' : 'Show note'}
+								</summary>
+								<div
+									class="prose mt-2 max-w-none rounded-md bg-muted/40 p-3 text-sm dark:prose-invert"
+								>
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+									{@html item.relation.noteHtml}
+								</div>
+							</details>
+						{/if}
+					</div>
 				{/each}
 			</Card.Content>
 		</Card.Root>
