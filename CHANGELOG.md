@@ -2,6 +2,21 @@
 
 All notable changes to Storied will be documented in this file.
 
+## [0.7.0](https://github.com/colinbate/storied/compare/storied-v0.6.0...storied-v0.7.0) (2026-12-11)
+
+
+### Features
+
+* add negative book recommendations and member theme editing ([0f064f9](https://github.com/colinbate/storied/commit/0f064f9faba8f7f9f991164eeddcb8baba04ff5d))
+* add series reviews and notes with spoiler controls ([19e76d2](https://github.com/colinbate/storied/commit/19e76d21b2c9e2e81e4353c3a4ef502334b7a94d))
+* **lists:** support series alongside books ([cf346a3](https://github.com/colinbate/storied/commit/cf346a3930c9284352a38fdb7b0c286b47593119))
+* restyle member book lists ([9b01090](https://github.com/colinbate/storied/commit/9b01090f0267bf336a4bb7671e5e4aa1cf8a13ac))
+
+
+### Bug Fixes
+
+* align book and series member controls and show notes by default ([38abadd](https://github.com/colinbate/storied/commit/38abadd56196d672938a6b4ec17961ef0d10d78a))
+
 ## [0.6.0](https://github.com/colinbate/storied/compare/storied-v0.5.0...storied-v0.6.0) (2026-11-30)
 
 
