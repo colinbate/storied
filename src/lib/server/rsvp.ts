@@ -2,6 +2,7 @@ import { fail, type ActionFailure } from '@sveltejs/kit';
 import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import {
 	attendeeIdentities,
+	sessionAttendance,
 	sessionParticipants,
 	sessions,
 	type SessionAttendanceStatus,
@@ -502,26 +503,35 @@ export async function setMemberRsvp({
 	}
 }
 
+function matchesUserIdentity(userId: string) {
+	return or(
+		eq(attendeeIdentities.userId, userId),
+		and(
+			isNull(attendeeIdentities.userId),
+			eq(
+				attendeeIdentities.emailNormalized,
+				sql`(SELECT lower(trim(email)) FROM users WHERE id = ${userId})`
+			)
+		)
+	);
+}
+
+export async function getAttendedSessionIds(db: ORM, userId: string) {
+	const rows = await db
+		.select({ sessionId: sessionAttendance.sessionId })
+		.from(sessionAttendance)
+		.innerJoin(attendeeIdentities, eq(sessionAttendance.attendeeId, attendeeIdentities.id))
+		.where(and(matchesUserIdentity(userId), eq(sessionAttendance.status, 'present')))
+		.all();
+	return new Set(rows.map((row) => row.sessionId));
+}
+
 export async function getCurrentUserSessionRsvp(db: ORM, sessionId: string, userId: string) {
 	const row = await db
 		.select({ participant: sessionParticipants })
 		.from(sessionParticipants)
 		.innerJoin(attendeeIdentities, eq(sessionParticipants.attendeeId, attendeeIdentities.id))
-		.where(
-			and(
-				eq(sessionParticipants.sessionId, sessionId),
-				or(
-					eq(attendeeIdentities.userId, userId),
-					and(
-						isNull(attendeeIdentities.userId),
-						eq(
-							attendeeIdentities.emailNormalized,
-							sql`(SELECT lower(trim(email)) FROM users WHERE id = ${userId})`
-						)
-					)
-				)
-			)
-		)
+		.where(and(eq(sessionParticipants.sessionId, sessionId), matchesUserIdentity(userId)))
 		.orderBy(sql`CASE WHEN ${attendeeIdentities.userId} = ${userId} THEN 0 ELSE 1 END`)
 		.get();
 	return row?.participant ?? null;

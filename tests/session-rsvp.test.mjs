@@ -6,6 +6,7 @@ import { database } from './database.mjs';
 import {
 	sessions,
 	users,
+	sessionAttendance,
 	sessionParticipants,
 	sessionSubjects,
 	sessionReadingChoices,
@@ -46,6 +47,7 @@ import {
 	load as sessionPage,
 	actions as sessionActions
 } from '../src/routes/sessions/[slug]/+page.server.ts';
+import { load as sessionsPage } from '../src/routes/sessions/+page.server.ts';
 import { load as membersPage } from '../src/routes/members/+page.server.ts';
 import { actions as adminMemberActions } from '../src/routes/admin/members/+page.server.ts';
 import { load as homePage } from '../src/routes/+page.server.ts';
@@ -102,6 +104,36 @@ async function fixture() {
 	};
 	return { ...context, reader, sent, platform, locals, addSession };
 }
+
+test('session cards show recorded attendance for past sessions and RSVPs for active sessions', async () => {
+	const { db, reader, locals, addSession, platform, sqlite } = await fixture();
+	const attendee = await getOrCreateMemberAttendee(db, reader);
+	for (const id of ['current', 'upcoming', 'absent', 'unknown']) {
+		const session = await addSession(id);
+		await setMemberRsvp({ db, platform, user: reader, session, status: 'registered' });
+		if (id !== 'upcoming') {
+			await db
+				.update(sessions)
+				.set({ status: id === 'current' ? 'current' : 'past' })
+				.where(eq(sessions.id, id));
+		}
+	}
+	await addSession('ended', { startsAt: '2001-01-01T18:00' });
+	await db.insert(sessionAttendance).values([
+		{ id: 'a', sessionId: 'ended', attendeeId: attendee.id, status: 'present' },
+		{ id: 'b', sessionId: 'absent', attendeeId: attendee.id, status: 'absent' }
+	]);
+
+	const result = await sessionsPage({ locals });
+	assert.deepEqual(Object.fromEntries(result.pastSessions.map((s) => [s.id, s.memberLabel])), {
+		ended: 'You attended',
+		absent: null,
+		unknown: null
+	});
+	assert.equal(result.currentSessions[0].memberLabel, 'Your place is confirmed');
+	assert.equal(result.upcomingSessions[0].memberLabel, 'Your place is confirmed');
+	sqlite.close();
+});
 
 test('drafts can omit date and theme; upcoming requires only a date', () => {
 	assert.equal(sessionPublicationError({ startsAt: null, themeId: null, status: 'draft' }), null);

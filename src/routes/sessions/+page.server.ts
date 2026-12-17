@@ -3,7 +3,8 @@ import type { PageServerLoad } from './$types';
 import { sessions, themes } from '$lib/server/db/schema';
 import { hasSessionEnded } from '$shared/session-lifecycle';
 import { sessionAccessCondition } from '$lib/server/session-lifecycle';
-import { getCurrentUserSessionRsvp } from '$lib/server/rsvp';
+import { RSVP_STATUS_LABELS } from '$lib/rsvp-status';
+import { getAttendedSessionIds, getCurrentUserSessionRsvp } from '$lib/server/rsvp';
 import { asc, desc, eq } from 'drizzle-orm';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -18,34 +19,35 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.where(sessionAccessCondition(locals))
 		.orderBy(asc(sessions.startsAt), desc(sessions.createdAt))
 		.all();
-	const rows = rawRows.map(({ session, themeName, themeDescription }) => ({
-		...session,
-		themeTitle: themeName ?? session.themeTitle,
-		themeSummary: themeDescription ?? session.themeSummary
-	}));
-
-	const myRsvps = Object.fromEntries(
-		await Promise.all(
-			rows.map(async (session) => [
-				session.id,
-				(await getCurrentUserSessionRsvp(locals.db, session.id, locals.user!.id))
-					?.attendanceStatus ?? null
-			])
-		)
+	const { db, user } = locals;
+	const now = new Date();
+	const attended = await getAttendedSessionIds(db, user.id);
+	const rows = await Promise.all(
+		rawRows.map(async ({ session, themeName, themeDescription }) => {
+			const isPast =
+				session.status === 'past' ||
+				(session.status === 'scheduled' && hasSessionEnded(session, now));
+			let memberLabel = null;
+			if (isPast) {
+				if (attended.has(session.id)) memberLabel = 'You attended';
+			} else {
+				const rsvp = await getCurrentUserSessionRsvp(db, session.id, user.id);
+				if (rsvp) memberLabel = RSVP_STATUS_LABELS[rsvp.attendanceStatus];
+			}
+			return {
+				...session,
+				isPast,
+				memberLabel,
+				themeTitle: themeName ?? session.themeTitle,
+				themeSummary: themeDescription ?? session.themeSummary
+			};
+		})
 	);
 	return {
-		myRsvps,
 		draftSessions: rows.filter((session) => session.status === 'draft'),
-		upcomingSessions: rows.filter(
-			(session) => session.status === 'scheduled' && !hasSessionEnded(session)
-		),
+		upcomingSessions: rows.filter((session) => session.status === 'scheduled' && !session.isPast),
 		cancelledSessions: rows.filter((session) => session.status === 'cancelled'),
 		currentSessions: rows.filter((session) => session.status === 'current'),
-		pastSessions: rows
-			.filter(
-				(session) =>
-					session.status === 'past' || (session.status === 'scheduled' && hasSessionEnded(session))
-			)
-			.reverse()
+		pastSessions: rows.filter((session) => session.isPast).reverse()
 	};
 };

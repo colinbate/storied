@@ -7,7 +7,6 @@
 	import MapPinIcon from '@lucide/svelte/icons/map-pin';
 	import SessionTime from '$lib/components/session-time.svelte';
 	import { SESSION_STATUS_LABELS } from '$shared/session-lifecycle';
-	import { RSVP_STATUS_LABELS } from '$lib/rsvp-status';
 	import { Button } from '$lib/components/ui/button';
 	import SessionNav from '$lib/components/session-nav.svelte';
 
@@ -65,9 +64,9 @@
 									</div>
 								</Card.Header>
 								<Card.Content class="space-y-2 text-sm text-muted-foreground">
-									{#if data.myRsvps[session.id]}<p class="font-medium text-foreground">
-											{RSVP_STATUS_LABELS[data.myRsvps[session.id]]}
-										</p>{/if}
+									{#if session.memberLabel}
+										<p class="font-medium text-foreground">{session.memberLabel}</p>
+									{/if}
 									<div class="flex items-center gap-2">
 										<CalendarIcon class="h-4 w-4" />
 										<SessionTime {session} memberTimeZone={timeZone} />
