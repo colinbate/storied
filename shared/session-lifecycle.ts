@@ -38,6 +38,12 @@ export function hasSessionEnded(session: SessionTiming, now = new Date()) {
 	);
 }
 
+export function isPastSession(session: SessionTiming & { status: string }, now = new Date()) {
+	return (
+		session.status === 'past' || (session.status === 'scheduled' && hasSessionEnded(session, now))
+	);
+}
+
 type SessionPreparationCandidate = SessionTiming & {
 	status: string;
 	liveStartedAt?: string | null;

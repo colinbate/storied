@@ -286,7 +286,8 @@
 			<SessionRsvp
 				action="?/setRsvp"
 				sessionSlug={data.session.slug}
-				sessionStatus={data.session.status}
+				sessionStatus={data.isPast ? 'past' : data.session.status}
+				viewerAttended={data.viewerAttended}
 				status={data.currentUserRsvp?.attendanceStatus ?? null}
 				canRsvp={data.canRsvp}
 				canDecline={data.canDeclineRsvp}
@@ -301,10 +302,6 @@
 					<SparklesIcon class="mr-1 inline h-3.5 w-3.5" />
 					{#if data.hasOwnFeedback}
 						Thanks for your feedback on this session.
-					{:else if data.viewerAttended}
-						You were there.
-					{:else}
-						Were you there?
 					{/if}
 					<a
 						href={resolve('/sessions/[slug]/feedback', { slug: data.session.slug })}

@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { sessions, themes } from '$lib/server/db/schema';
-import { hasSessionEnded } from '$shared/session-lifecycle';
+import { isPastSession } from '$shared/session-lifecycle';
 import { sessionAccessCondition } from '$lib/server/session-lifecycle';
 import { RSVP_STATUS_LABELS } from '$lib/rsvp-status';
 import { getAttendedSessionIds, getCurrentUserSessionRsvp } from '$lib/server/rsvp';
@@ -24,9 +24,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const attended = await getAttendedSessionIds(db, user.id);
 	const rows = await Promise.all(
 		rawRows.map(async ({ session, themeName, themeDescription }) => {
-			const isPast =
-				session.status === 'past' ||
-				(session.status === 'scheduled' && hasSessionEnded(session, now));
+			const isPast = isPastSession(session, now);
 			let memberLabel = null;
 			if (isPast) {
 				if (attended.has(session.id)) memberLabel = 'You attended';

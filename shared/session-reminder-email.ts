@@ -1,5 +1,5 @@
 import { logisticsText, type MeetingFormat } from './session-logistics';
-import { PRIMARY_ORIGIN, PUBLIC_ORIGIN } from './brand';
+import { ORGANIZATION_NAME, PRIMARY_ORIGIN, PUBLIC_ORIGIN } from './brand';
 import {
 	formatSessionDateInTimeZone,
 	sessionOccursOnNextLocalDay
@@ -81,6 +81,7 @@ export function renderSessionReminderEmail(
 ) {
 	const tomorrow = sessionOccursTomorrow(session, now);
 	const timing = tomorrow ? 'tomorrow' : 'soon';
+	const reminder = `The ${ORGANIZATION_NAME} meets ${timing}`;
 	const times = formatSessionTimes(
 		{ startsAt: session.starts_at, timezone: session.timezone },
 		recipient.timezone
@@ -103,8 +104,8 @@ export function renderSessionReminderEmail(
 		: '';
 
 	return {
-		subject: `Reminder: ${session.title} is ${timing}`,
-		textBody: `Hi ${recipient.attendee_name},\n\nJust a reminder that you're registered for ${session.title} ${timing}.\n\nWhen: ${when}${locationLine}\n\nView session details: ${sessionUrl}${cancelLine}`,
-		htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;color:#1f2937;line-height:1.6;max-width:600px;margin:0 auto;padding:20px"><h2>Your session reminder</h2><p>Hi ${escapeHtml(recipient.attendee_name)},</p><p>Just a reminder that you’re registered for this session.</p><div style="background:#f3f4f6;border-radius:8px;padding:16px;margin:16px 0"><h3 style="margin:0 0 8px;color:#6d28d9">${escapeHtml(session.title)}</h3><p style="margin:4px 0"><strong>When:</strong> ${escapeHtml(when).replaceAll('\n', '<br>')}</p>${locationHtml}<p style="margin:12px 0 0"><a href="${escapeHtml(sessionUrl)}">View session details</a></p></div>${cancelHtml}</div>`
+		subject: `${reminder} (${session.title})`,
+		textBody: `Hi ${recipient.attendee_name},\n\n${reminder}. You're registered for the session.\n\nSession: ${session.title}\n\nWhen: ${when}${locationLine}\n\nView session details: ${sessionUrl}${cancelLine}`,
+		htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;color:#1f2937;line-height:1.6;max-width:600px;margin:0 auto;padding:20px"><h2>${escapeHtml(reminder)}</h2><p>Hi ${escapeHtml(recipient.attendee_name)},</p><p>You’re registered for this session.</p><div style="background:#f3f4f6;border-radius:8px;padding:16px;margin:16px 0"><h3 style="margin:0 0 8px;color:#6d28d9">${escapeHtml(session.title)}</h3><p style="margin:4px 0"><strong>When:</strong> ${escapeHtml(when).replaceAll('\n', '<br>')}</p>${locationHtml}<p style="margin:12px 0 0"><a href="${escapeHtml(sessionUrl)}">View session details</a></p></div>${cancelHtml}</div>`
 	};
 }

@@ -2,7 +2,7 @@ import { isCompletedSession, selectNextSession } from '$shared/session-lifecycle
 import { sessionAccessCondition } from '$lib/server/session-lifecycle';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { categories, sessions, threads } from '$lib/server/db/schema';
+import { categories, sessions, themes, threads } from '$lib/server/db/schema';
 import { eq, isNull, desc, asc, and, count } from 'drizzle-orm';
 import {
 	mapThreadListSqlRow,
@@ -110,13 +110,18 @@ export const load: PageServerLoad = async ({ locals }) => {
 		recentThreadRows.map(mapThreadListSqlRow)
 	);
 
-	const currentSessions = await locals.db
-		.select()
+	const sessionRows = await locals.db
+		.select({ session: sessions, themeName: themes.name })
 		.from(sessions)
+		.leftJoin(themes, eq(sessions.themeId, themes.id))
 		.where(sessionAccessCondition(locals))
 		.orderBy(asc(sessions.startsAt), desc(sessions.createdAt))
 		.all();
 
+	const currentSessions = sessionRows.map(({ session, themeName }) => ({
+		...session,
+		themeTitle: themeName ?? session.themeTitle
+	}));
 	const now = new Date();
 	const featuredSession = selectNextSession(currentSessions, now);
 	const featuredRecap =

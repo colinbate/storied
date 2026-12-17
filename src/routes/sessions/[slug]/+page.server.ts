@@ -1,3 +1,4 @@
+import { isPastSession } from '$shared/session-lifecycle';
 import { sessionAccessCondition } from '$lib/server/session-lifecycle';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
@@ -22,6 +23,7 @@ import {
 	canAcceptSessionRsvps,
 	canDeclineSessionRsvp,
 	getCurrentUserSessionRsvp,
+	matchesUserIdentity,
 	getOrCreateMemberAttendee,
 	setMemberRsvp
 } from '$lib/server/rsvp';
@@ -260,6 +262,7 @@ export const load: PageServerLoad = async ({ params, locals, platform, depends, 
 		// Anyone who came without an RSVP, member or guest, still belongs in the list afterwards.
 		locals.db
 			.select({
+				isViewer: sql<number>`${matchesUserIdentity(locals.user.id)}`,
 				attendee: { id: attendeeIdentities.id, name: attendeeIdentities.name },
 				user: { id: users.id, displayName: users.displayName, avatarUrl: users.avatarUrl }
 			})
@@ -310,18 +313,7 @@ export const load: PageServerLoad = async ({ params, locals, platform, depends, 
 	const participantSummary = [...participantMap.values()]
 		.filter((person) => person.userId || facilitator || person.status === 'present')
 		.sort((a, b) => a.name.localeCompare(b.name));
-	const viewerAttendeeId =
-		[...participantMap.values()].find((person) => person.userId === locals.user?.id)?.attendeeId ??
-		(
-			await locals.db
-				.select({ id: attendeeIdentities.id })
-				.from(attendeeIdentities)
-				.where(eq(attendeeIdentities.userId, locals.user.id))
-				.get()
-		)?.id;
-	const viewerAttended = viewerAttendeeId
-		? attendance[viewerAttendeeId]?.status === 'present'
-		: false;
+	const viewerAttended = presentAttendees.some((row) => row.isViewer);
 
 	let discussion = null;
 	if (primaryThreadRow) {
@@ -355,6 +347,7 @@ export const load: PageServerLoad = async ({ params, locals, platform, depends, 
 		phase: workflowPhase(session),
 		canGiveFeedback: canGiveFeedback(session),
 		hasOwnFeedback: Boolean(ownFeedback),
+		isPast: isPastSession(session),
 		viewerAttended,
 		canDeclineRsvp: canDeclineSessionRsvp(session),
 		canRsvp: canAcceptSessionRsvps(session),

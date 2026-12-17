@@ -67,7 +67,7 @@
 							<h2 class="text-xl font-semibold">{data.currentSession.title}</h2>
 						</a>
 						{#if data.currentSession.themeTitle ?? data.currentSession.theme}
-							<p class="mt-1 text-muted-foreground">
+							<p class="mt-1 text-lg font-semibold text-primary">
 								{data.currentSession.themeTitle ?? data.currentSession.theme}
 							</p>
 						{/if}

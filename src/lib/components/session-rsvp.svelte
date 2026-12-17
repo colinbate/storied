@@ -24,6 +24,7 @@
 		action,
 		sessionSlug,
 		sessionStatus,
+		viewerAttended = false,
 		status,
 		canRsvp,
 		canDecline,
@@ -36,6 +37,7 @@
 		action: string;
 		sessionSlug: string;
 		sessionStatus: string;
+		viewerAttended?: boolean;
 		status: string | null;
 		canRsvp: boolean;
 		canDecline: boolean;
@@ -88,83 +90,89 @@
 	};
 </script>
 
-<div
-	class="flex flex-col gap-3 rounded-lg border px-3 py-3 text-sm sm:flex-row sm:items-start sm:justify-between"
-	aria-live="polite"
->
-	{#if sessionStatus === 'cancelled'}
-		<p class="font-medium">This session has been cancelled.</p>
-	{:else}
-		<div class="min-w-0 flex-1 space-y-2">
-			<p class="font-medium">
-				{status ? (RSVP_STATUS_LABELS[status] ?? status) : 'You have not replied yet'}
-			</p>
-			{#if status === 'waitlisted'}
-				<p class="text-muted-foreground">
-					Your place is not confirmed. We will email you if a spot opens.
+{#if sessionStatus !== 'past' || viewerAttended || participants.length}
+	<div
+		class="flex flex-col gap-3 rounded-lg border px-3 py-3 text-sm sm:flex-row sm:items-start sm:justify-between"
+		aria-live="polite"
+	>
+		{#if sessionStatus === 'cancelled'}
+			<p class="font-medium">This session has been cancelled.</p>
+		{:else if sessionStatus === 'past'}
+			{#if viewerAttended}<p class="font-medium">You attended</p>{/if}
+		{:else}
+			<div class="min-w-0 flex-1 space-y-2">
+				<p class="font-medium">
+					{status ? (RSVP_STATUS_LABELS[status] ?? status) : 'You have not replied yet'}
 				</p>
-			{/if}
-			{#if registered && calendarLinks.length > 0}
-				<div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-					<span class="text-muted-foreground">Add to</span>
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- provider and download URLs are generated from session data -->
-					{#each calendarLinks as link (link.kind)}
-						<a
-							href={link.href}
-							target={link.kind === 'ical' || link.kind === 'outlook-mobile' ? undefined : '_blank'}
-							rel={link.kind === 'ical' || link.kind === 'outlook-mobile'
-								? undefined
-								: 'noreferrer'}
-							download={link.kind === 'ical'}
-							class="font-medium text-primary underline underline-offset-4"
-						>
-							{link.label}
-						</a>
-					{/each}
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				</div>
-			{/if}
-			{#if canRsvp || (canDecline && registered)}
-				{#if canRsvp}<p class="text-muted-foreground">
-						{Math.max(0, capacity - attendingCount)} of {capacity} places available.{full &&
-						waitlistEnabled
-							? ' New RSVPs join the waitlist.'
-							: ''}
-					</p>{:else}<p class="text-muted-foreground">
-						New RSVPs are paused. You can still cancel your place.
-					</p>{/if}
-				<form method="POST" {action} use:enhance={submit} class="flex flex-wrap gap-2">
-					<input type="hidden" name="sessionSlug" value={sessionSlug} />
-					{#if canRsvp}<Button
+				{#if status === 'waitlisted'}
+					<p class="text-muted-foreground">
+						Your place is not confirmed. We will email you if a spot opens.
+					</p>
+				{/if}
+				{#if registered && calendarLinks.length > 0}
+					<div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+						<span class="text-muted-foreground">Add to</span>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- provider and download URLs are generated from session data -->
+						{#each calendarLinks as link (link.kind)}
+							<a
+								href={link.href}
+								target={link.kind === 'ical' || link.kind === 'outlook-mobile'
+									? undefined
+									: '_blank'}
+								rel={link.kind === 'ical' || link.kind === 'outlook-mobile'
+									? undefined
+									: 'noreferrer'}
+								download={link.kind === 'ical'}
+								class="font-medium text-primary underline underline-offset-4"
+							>
+								{link.label}
+							</a>
+						{/each}
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					</div>
+				{/if}
+				{#if canRsvp || (canDecline && registered)}
+					{#if canRsvp}<p class="text-muted-foreground">
+							{Math.max(0, capacity - attendingCount)} of {capacity} places available.{full &&
+							waitlistEnabled
+								? ' New RSVPs join the waitlist.'
+								: ''}
+						</p>{:else}<p class="text-muted-foreground">
+							New RSVPs are paused. You can still cancel your place.
+						</p>{/if}
+					<form method="POST" {action} use:enhance={submit} class="flex flex-wrap gap-2">
+						<input type="hidden" name="sessionSlug" value={sessionSlug} />
+						{#if canRsvp}<Button
+								type="submit"
+								name="status"
+								value="registered"
+								variant={status === 'attending' ? 'default' : 'outline'}
+								disabled={saving || registered || (full && !waitlistEnabled)}
+							>
+								{status === 'attending'
+									? 'Confirmed'
+									: status === 'waitlisted'
+										? 'On the waitlist'
+										: full && waitlistEnabled
+											? 'Join waitlist'
+											: 'I will attend'}
+							</Button>{/if}
+						<Button
 							type="submit"
 							name="status"
-							value="registered"
-							variant={status === 'attending' ? 'default' : 'outline'}
-							disabled={saving || registered || (full && !waitlistEnabled)}
+							value="declined"
+							variant={status === 'declined' ? 'default' : 'outline'}
+							disabled={saving || status === 'declined'}
 						>
-							{status === 'attending'
-								? 'Confirmed'
-								: status === 'waitlisted'
-									? 'On the waitlist'
-									: full && waitlistEnabled
-										? 'Join waitlist'
-										: 'I will attend'}
-						</Button>{/if}
-					<Button
-						type="submit"
-						name="status"
-						value="declined"
-						variant={status === 'declined' ? 'default' : 'outline'}
-						disabled={saving || status === 'declined'}
-					>
-						{status === 'waitlisted' ? 'Leave waitlist' : 'I cannot attend'}
-					</Button>
-				</form>
-			{:else}
-				<p class="text-muted-foreground">RSVPs are closed.</p>
-			{/if}
-		</div>
-		{#if participants.length > 0}
+							{status === 'waitlisted' ? 'Leave waitlist' : 'I cannot attend'}
+						</Button>
+					</form>
+				{:else}
+					<p class="text-muted-foreground">RSVPs are closed.</p>
+				{/if}
+			</div>
+		{/if}
+		{#if sessionStatus !== 'cancelled' && participants.length > 0}
 			<div class="sm:shrink-0 sm:pt-0.5">
 				<Popover.Root>
 					<Popover.Trigger
@@ -227,5 +235,5 @@
 				</Popover.Root>
 			</div>
 		{/if}
-	{/if}
-</div>
+	</div>
+{/if}

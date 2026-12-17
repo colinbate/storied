@@ -18,6 +18,34 @@ import {
 	load as attendeePage
 } from '../src/routes/admin/sessions/[slug]/attendees/+page.server.ts';
 
+import { ORGANIZATION_NAME } from '../shared/brand.ts';
+import { renderSessionReminderEmail } from '../shared/session-reminder-email.ts';
+
+test('reminders name the society and keep the session title separate from the timing', () => {
+	const session = {
+		title: 'January 2027',
+		slug: 'jan',
+		starts_at: '2027-01-15T18:00',
+		timezone: 'UTC'
+	};
+	for (const [day, timing] of [
+		['14', 'tomorrow'],
+		['13', 'soon']
+	]) {
+		const email = renderSessionReminderEmail(
+			session,
+			{ attendee_name: 'Reader' },
+			new Date(`2027-01-${day}T12:00Z`)
+		);
+		const reminder = `The ${ORGANIZATION_NAME} meets ${timing}`;
+		assert.equal(email.subject, `${reminder} (January 2027)`);
+		for (const body of [email.textBody, email.htmlBody]) {
+			assert.ok(body.includes(reminder));
+			assert.ok(body.includes(session.title));
+		}
+	}
+});
+
 async function fixture() {
 	const context = database();
 	const { db, binding } = context;

@@ -105,7 +105,7 @@ async function fixture() {
 	return { ...context, reader, sent, platform, locals, addSession };
 }
 
-test('session cards show recorded attendance for past sessions and RSVPs for active sessions', async () => {
+test('session cards and details show recorded attendance for past sessions and RSVPs for active sessions', async () => {
 	const { db, reader, locals, addSession, platform, sqlite } = await fixture();
 	const attendee = await getOrCreateMemberAttendee(db, reader);
 	for (const id of ['current', 'upcoming', 'absent', 'unknown']) {
@@ -132,6 +132,13 @@ test('session cards show recorded attendance for past sessions and RSVPs for act
 	});
 	assert.equal(result.currentSessions[0].memberLabel, 'Your place is confirmed');
 	assert.equal(result.upcomingSessions[0].memberLabel, 'Your place is confirmed');
+	for (const slug of ['ended', 'absent', 'unknown', 'current', 'upcoming']) {
+		const detail = await sessionPage({ locals, params: { slug }, depends: () => {} });
+		assert.equal(detail.isPast, ['ended', 'absent', 'unknown'].includes(slug), slug);
+		assert.equal(detail.viewerAttended, slug === 'ended', slug);
+	}
+	const home = await homePage({ locals });
+	assert.equal(home.currentSession.themeTitle, 'Test theme');
 	sqlite.close();
 });
 

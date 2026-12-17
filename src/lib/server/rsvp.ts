@@ -503,7 +503,7 @@ export async function setMemberRsvp({
 	}
 }
 
-function matchesUserIdentity(userId: string) {
+export function matchesUserIdentity(userId: string) {
 	return or(
 		eq(attendeeIdentities.userId, userId),
 		and(
